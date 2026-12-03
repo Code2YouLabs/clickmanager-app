@@ -11,7 +11,7 @@ import { AuthService } from 'src/app/services/auth.service';
 import { PagesRoutes } from '../../pages.routes';
 import { navItems } from 'src/app/layouts/full/vertical/sidebar/sidebar-data';
 import { EmailServidorComponent } from './email-servidor.component';
-import { EmailServidorConfig, EmailServidorService, EmailServidorTesteRequest } from './email-servidor.service';
+import { EmailServidorConfig, EmailServidorConfigRequest, EmailServidorService, EmailServidorTesteRequest } from './email-servidor.service';
 
 describe('EmailServidorComponent', () => {
   let fixture: ComponentFixture<EmailServidorComponent>;
@@ -25,12 +25,12 @@ describe('EmailServidorComponent', () => {
     host: 'smtp-a.example.com',
     porta: 587,
     usuario: 'smtp-a@example.com',
-    senha: 'senha-a',
+    senhaConfigurada: true,
     remetente: 'remetente-a@example.com',
     usarSsl: true,
   };
 
-  const configB: EmailServidorConfig = {
+  const configB: EmailServidorConfigRequest = {
     id: 42,
     host: 'smtp-b.example.com',
     porta: 465,
@@ -40,8 +40,13 @@ describe('EmailServidorComponent', () => {
     usarSsl: false,
   };
 
+  const { senha: novaSenha, ...dadosConfigB } = configB;
+  const configBSalva: EmailServidorConfig = { ...dadosConfigB, senhaConfigurada: true };
+  const { senhaConfigurada, ...dadosConfigA } = configA;
+  const formA = { ...dadosConfigA, senha: '' };
+
   function setup(options: {
-    obter?: Observable<EmailServidorConfig>;
+    obter?: Observable<EmailServidorConfig | null>;
     usuarioEmail?: string | null;
   } = {}): void {
     emailService = jasmine.createSpyObj<EmailServidorService>('EmailServidorService', ['obter', 'atualizar', 'testarEnvio']);
@@ -54,7 +59,7 @@ describe('EmailServidorComponent', () => {
     };
 
     emailService.obter.and.returnValue(options.obter ?? of(configA));
-    emailService.atualizar.and.returnValue(of(void 0));
+    emailService.atualizar.and.returnValue(of(configBSalva));
     emailService.testarEnvio.and.returnValue(of(void 0));
 
     TestBed.configureTestingModule({
@@ -82,7 +87,7 @@ describe('EmailServidorComponent', () => {
       .find((button) => button.textContent?.includes(label));
   }
 
-  function patchValid(value: Partial<EmailServidorConfig>): void {
+  function patchValid(value: Partial<EmailServidorConfigRequest>): void {
     component.form.patchValue(value);
     component.form.markAsDirty();
     fixture.detectChanges();
@@ -109,9 +114,11 @@ describe('EmailServidorComponent', () => {
     setup();
 
     expect(emailService.obter).toHaveBeenCalledTimes(1);
-    expect(component.form.getRawValue()).toEqual(configA);
+    expect(component.form.getRawValue()).toEqual(formA);
     expect(text()).toContain('Servidor SMTP');
     expect(text()).toContain('Credenciais e remetente');
+    expect(text()).toContain('Senha configurada.');
+    expect(fixture.nativeElement.querySelector('input[type="password"]').value).toBe('');
     expect(text()).not.toContain('Não foi possível carregar');
   });
 
@@ -156,8 +163,8 @@ describe('EmailServidorComponent', () => {
     expect(fixture.debugElement.queryAll(By.css('input[type="password"]')).length).toBe(1);
   });
 
-  it('valida campos obrigatórios e e-mails antes de salvar', () => {
-    setup();
+  it('valida campos obrigatórios e e-mails antes de salvar configuração nova', () => {
+    setup({ obter: of(null) });
 
     component.form.patchValue({ host: '', porta: 0, usuario: 'usuario-invalido', senha: '', remetente: 'remetente-invalido' });
     component.form.markAsDirty();
@@ -172,7 +179,7 @@ describe('EmailServidorComponent', () => {
   });
 
   it('salva por PUT com payload atual, evita duplo submit e atualiza baseline sem novo GET', fakeAsync(() => {
-    const salvar$ = new Subject<void>();
+    const salvar$ = new Subject<EmailServidorConfig>();
     setup();
     emailService.atualizar.and.returnValue(salvar$.asObservable());
     patchValid(configB);
@@ -183,13 +190,14 @@ describe('EmailServidorComponent', () => {
     expect(emailService.atualizar).toHaveBeenCalledTimes(1);
     expect(emailService.atualizar.calls.mostRecent().args[0]).toEqual(configB);
 
-    salvar$.next();
+    salvar$.next(configBSalva);
     salvar$.complete();
     tick();
     fixture.detectChanges();
 
     expect(toastr.success).toHaveBeenCalledWith('Configuração de e-mail salva');
     expect(component.form.pristine).toBeTrue();
+    expect(component.senhaControl.value).toBe('');
 
     patchValid({ host: 'smtp-c.example.com' });
     buttonByText('Cancelar')?.click();
@@ -198,6 +206,30 @@ describe('EmailServidorComponent', () => {
     expect(component.hostControl.value).toBe('smtp-b.example.com');
     expect(emailService.obter).toHaveBeenCalledTimes(1);
   }));
+
+  it('edita servidor, porta e usuário sem enviar a senha antiga', () => {
+    setup();
+    patchValid(dadosConfigB);
+    component.salvar();
+    expect(emailService.atualizar).toHaveBeenCalledWith(dadosConfigB);
+    expect(component.senhaControl.value).toBe('');
+  });
+
+  it('cria configuração pelo mesmo PUT com a senha digitada', () => {
+    setup({ obter: of(null) });
+    patchValid({ ...dadosConfigB, id: undefined, senha: novaSenha });
+    component.salvar();
+    expect(emailService.atualizar).toHaveBeenCalledWith({ ...dadosConfigB, id: undefined, senha: novaSenha });
+    expect(component.senhaConfigurada).toBeTrue();
+  });
+
+  it('testa configuração salva com campo de senha vazio', () => {
+    setup();
+    component.testar();
+    expect(emailService.testarEnvio).toHaveBeenCalledWith({
+      ...dadosConfigA, emailDestino: 'destino@example.com', mensagem: 'Mensagem de teste',
+    });
+  });
 
   it('mantém valores digitados em erro de save e libera nova tentativa', () => {
     setup();
@@ -218,7 +250,7 @@ describe('EmailServidorComponent', () => {
     buttonByText('Cancelar')?.click();
     tick();
 
-    expect(component.form.getRawValue()).toEqual(configA);
+    expect(component.form.getRawValue()).toEqual(formA);
     expect(emailService.obter).toHaveBeenCalledTimes(1);
   }));
 
@@ -243,15 +275,15 @@ describe('EmailServidorComponent', () => {
       host: 'smtp-b.example.com',
       porta: 465,
       usuario: 'smtp-b@example.com',
-      senha: 'senha-b',
+      senha: novaSenha,
       remetente: 'remetente-b@example.com',
       usarSsl: false,
     });
   });
 
-  it('não abre dialog de teste quando formulário está inválido', () => {
-    setup();
-    component.senhaControl.setValue('');
+  it('não abre dialog de teste quando configuração nova está sem senha', () => {
+    setup({ obter: of(null) });
+    component.form.patchValue(formA);
 
     component.testar();
 
@@ -289,7 +321,7 @@ describe('EmailServidorComponent', () => {
     buttonByText('Cancelar')?.click();
     tick();
 
-    expect(component.form.getRawValue()).toEqual(configA);
+    expect(component.form.getRawValue()).toEqual(formA);
   }));
 
   it('preserva feedback de erro do teste sem expor credenciais em mensagem própria', () => {
