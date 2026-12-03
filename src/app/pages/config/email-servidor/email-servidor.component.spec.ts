@@ -207,12 +207,25 @@ describe('EmailServidorComponent', () => {
     expect(emailService.obter).toHaveBeenCalledTimes(1);
   }));
 
-  it('edita servidor, porta e usuário sem enviar a senha antiga', () => {
+  it('edita remetente sem enviar a senha antiga', () => {
     setup();
-    patchValid(dadosConfigB);
+    const edicao = { ...dadosConfigA, remetente: 'outro@example.test' };
+    patchValid(edicao);
     component.salvar();
-    expect(emailService.atualizar).toHaveBeenCalledWith(dadosConfigB);
+    expect(emailService.atualizar).toHaveBeenCalledWith(edicao);
     expect(component.senhaControl.value).toBe('');
+  });
+
+  it('exige outra senha ao alterar TLS e não envia configuração incompleta', () => {
+    setup();
+    patchValid({ usarSsl: false });
+    component.salvar();
+    component.testar();
+    expect(emailService.atualizar).not.toHaveBeenCalled();
+    expect(emailService.testarEnvio).not.toHaveBeenCalled();
+    expect(text()).toContain('informe novamente a senha');
+    patchValid({ usarSsl: true });
+    expect(component.senhaObrigatoria).toBeFalse();
   });
 
   it('cria configuração pelo mesmo PUT com a senha digitada', () => {

@@ -75,7 +75,36 @@ describe('Empresa, assinatura e configurações — fundação mobile', () => {
     await create(AplicativosAtalhosComponent); const c = fixture.componentInstance as AplicativosAtalhosComponent; c.atalhos.at(0).controls.nome.setValue('Alteração'); c.form.markAsDirty(); await settle(); root().querySelector<HTMLButtonElement>('.mobile-total-bar__secondary')!.click(); await settle(); expect(c.atalhos.at(0).controls.nome.value).toBe('Fornecedor'); c.atalhos.at(0).controls.nome.setValue('Novo nome'); c.form.markAsDirty(); await settle(); document.body.appendChild(root()); try { root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.click(); await settle(); expect(apps.salvar).toHaveBeenCalledWith(jasmine.objectContaining({ atalhos: [jasmine.objectContaining({ id: 1, nome: 'Novo nome' })] })); } finally { root().remove(); }
   });
   it('e-mail usa valores não salvos no painel de teste e impede salvamentos duplicados', async () => {
-    await create(EmailServidorComponent); const c = fixture.componentInstance as EmailServidorComponent; c.hostControl.setValue('smtp.novo.example'); c.form.markAsDirty(); c.testar(); await settle(); expect(document.querySelector('.mobile-side-panel')).not.toBeNull(); const editor = dialog().openDialogs[0].componentInstance; expect(editor.emailControl.value).toBe('operador@example.com'); editor.enviar(); await settle(); expect(emails.testarEnvio).toHaveBeenCalledWith(jasmine.objectContaining({ host: 'smtp.novo.example', emailDestino: 'operador@example.com' })); const response = new Subject<void>(); emails.atualizar.and.returnValue(response); c.salvar(); c.salvar(); await settle(); expect(emails.atualizar).toHaveBeenCalledTimes(1); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue(); response.error({ status: 500 }); await settle(); expect(c.hostControl.value).toBe('smtp.novo.example');
+    await create(EmailServidorComponent);
+    const c = fixture.componentInstance as EmailServidorComponent;
+    c.hostControl.setValue('smtp.novo.example');
+    c.senhaControl.setValue('fixture-nova-senha');
+    c.form.markAsDirty();
+    c.testar();
+    await settle();
+    expect(document.querySelector('.mobile-side-panel')).not.toBeNull();
+
+    const editor = dialog().openDialogs[0].componentInstance;
+    expect(editor.emailControl.value).toBe('operador@example.com');
+    editor.enviar();
+    await settle();
+    expect(emails.testarEnvio).toHaveBeenCalledWith(jasmine.objectContaining({
+      host: 'smtp.novo.example',
+      senha: 'fixture-nova-senha',
+      emailDestino: 'operador@example.com',
+    }));
+
+    const response = new Subject<void>();
+    emails.atualizar.and.returnValue(response);
+    c.salvar();
+    c.salvar();
+    await settle();
+    expect(emails.atualizar).toHaveBeenCalledTimes(1);
+    expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
+
+    response.error({ status: 500 });
+    await settle();
+    expect(c.hostControl.value).toBe('smtp.novo.example');
   });
   it('Presença Pública abre painel com confirmação antes de alterar o endereço', async () => {
     await create(PresencaPublicaComponent); fixture.componentInstance.abrirAlteracaoEndereco(); await settle(); expect(document.querySelectorAll('.mobile-side-panel').length).toBe(1); const editor = dialog().openDialogs[0].componentInstance; editor.slugControl.setValue('nova-loja'); editor.verificarDisponibilidade(); await settle(); expect(publico.consultarSlugDisponivel).toHaveBeenCalledWith('nova-loja'); expect(publico.alterarSlug).not.toHaveBeenCalled(); editor.fechar(); await settle(); expect(publico.alterarSlug).not.toHaveBeenCalled();

@@ -46,6 +46,7 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
 
   form!: FormGroup;
   senhaConfigurada = false;
+  private conexaoSalva: EmailServidorConfig | null = null;
   formState!: PageFormState;
   carregando = false;
   salvando = false;
@@ -75,6 +76,8 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
       remetente: ['', [Validators.required, Validators.email]],
       usarSsl: [true],
     });
+    this.form.valueChanges.pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.validarObrigatoriedadeSenha());
     this.formState = new PageFormState(() => this.form);
     this.formState.begin('edit');
     this.usuarioSub = this.authService.usuario$.subscribe((usuario) => {
@@ -233,9 +236,30 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
   }
 
   private atualizarEstadoSenha(config: EmailServidorConfig | null): void {
+    this.conexaoSalva = config;
     this.senhaConfigurada = config?.senhaConfigurada === true;
-    this.senhaControl.setValidators(this.senhaConfigurada ? null : Validators.required);
     this.senhaControl.reset('', { emitEvent: false });
+    this.validarObrigatoriedadeSenha();
+  }
+
+  get conexaoAlterada(): boolean {
+    if (!this.conexaoSalva) {
+      return false;
+    }
+    const { host, porta, usuario, usarSsl } = this.buildConfig();
+    return host.trim().toLowerCase() !== this.conexaoSalva.host.trim().toLowerCase()
+      || Number(porta) !== this.conexaoSalva.porta
+      || usuario.trim() !== this.conexaoSalva.usuario.trim()
+      || usarSsl !== this.conexaoSalva.usarSsl;
+  }
+
+  get senhaObrigatoria(): boolean {
+    return !this.senhaConfigurada || this.conexaoAlterada;
+  }
+
+  private validarObrigatoriedadeSenha(): void {
+    this.senhaControl.setValidators(this.senhaObrigatoria ? [Validators.required, Validators.pattern(/\S/)] : null);
+    this.senhaControl.updateValueAndValidity({ emitEvent: false });
   }
 
   private exibirErro(err: any, fallback: string): void {
