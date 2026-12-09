@@ -25,7 +25,8 @@ describe('AppBoxedRegisterComponent — cadastro acessível', () => {
   const progress = { status: 'started', currentStep: 'company', onboardingConcluido: false } as any;
 
   beforeEach(async () => {
-    service = jasmine.createSpyObj('OnboardingV2Service', ['registerEmpresa', 'registerEmpresaGoogle']);
+    service = jasmine.createSpyObj('OnboardingV2Service', ['registerEmpresa', 'registerEmpresaGoogle', 'ofertaExperimentacao']);
+    service.ofertaExperimentacao.and.returnValue(of({ habilitada: false, diasGratuitos: 0, revisao: 1, cadastroIntegrado: false }));
     state = jasmine.createSpyObj('OnboardingV2StateService', ['refreshProgress']);
     auth = jasmine.createSpyObj('AuthService', ['autenticarComTokens', 'login']);
     toastr = jasmine.createSpyObj('ToastrService', ['error', 'warning', 'success']);
@@ -118,6 +119,21 @@ describe('AppBoxedRegisterComponent — cadastro acessível', () => {
     expect(auth.login).not.toHaveBeenCalled();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/onboarding-v2/empresa');
     expect(toastr.success).toHaveBeenCalledWith('Conta criada. Complete a configuração inicial.');
+    expect(component.busy).toBeFalse();
+  });
+
+  it('encaminha a conta criada sem cobertura para as ofertas quando o onboarding retorna 402', () => {
+    service.registerEmpresa.and.returnValue(of(tokens as any));
+    state.refreshProgress.and.returnValue(throwError(() => ({ status: 402 })));
+    valid();
+
+    component.submit();
+    render();
+
+    expect(auth.autenticarComTokens).toHaveBeenCalledOnceWith(tokens);
+    expect(router.navigateByUrl).toHaveBeenCalledWith('/billing/pagamento');
+    expect(toastr.success).toHaveBeenCalledWith('Conta criada. Consulte as ofertas para liberar o acesso.');
+    expect(toastr.error).not.toHaveBeenCalled();
     expect(component.busy).toBeFalse();
   });
 

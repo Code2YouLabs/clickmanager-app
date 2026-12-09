@@ -138,7 +138,7 @@
                   (toggleChange)="direito(!c.direito.local)" />
               </div>
               <span class="configuracao-estado" [class.positivo]="direitoAtivo">{{ c.direito.local ? 'Ativado' : 'Desativado' }}</span>
-              @if (!(acoes?.habilitarDireito || acoes?.desabilitarDireito)) { <p class="configuracao-ajuda">A ativação está disponível somente ao proprietário autorizado.</p> }
+              @if (!(acoes?.habilitarDireito || acoes?.desabilitarDireito)) { <p class="configuracao-ajuda">Para alterar a habilitação, fale com a administração do ClickManager.</p> }
               @if (acao === 'direito') { <mat-progress-bar mode="indeterminate" aria-label="Atualizando ativação" /> }
             </section>
             <section class="configuracao-bloco" aria-label="Seu WhatsApp">

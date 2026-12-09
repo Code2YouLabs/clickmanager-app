@@ -17,7 +17,7 @@ import { TipoEmpresa } from 'src/app/models/empresa/tipo-empresa.enum';
 import { OnboardingV2RegisterResponse, resolveOnboardingV2RouteFromProgress } from 'src/app/pages/onboarding-v2/models/onboarding-v2.models';
 import { OnboardingV2Service } from 'src/app/pages/onboarding-v2/services/onboarding-v2.service';
 import { OnboardingV2StateService } from 'src/app/pages/onboarding-v2/services/onboarding-v2-state.service';
-import { switchMap } from 'rxjs/operators';
+import { catchError, map, of, switchMap, throwError, timeout } from 'rxjs';
 import { environment } from 'src/environments/environment';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { focusInvalidAuthInput } from '../shared/auth-form-focus';
@@ -76,12 +76,16 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
   showPassword = false;
   showConfirmPassword = false;
   authError: string | null = null;
+  carregandoOferta = false;
+  diasGratuitos: number | null = null;
+  ofertaIndisponivel = false;
+  private revisaoOferta?: number;
   @ViewChild('authForm', { read: ElementRef }) authForm?: ElementRef<HTMLFormElement>;
   readonly confirmPasswordErrorMatcher: ErrorStateMatcher = {
     isErrorState: control => !!control && (control.touched || control.dirty) && (control.invalid || this.senhaDivergente),
   };
 
-  get busy(): boolean { return this.submitting || this.googleLoading; }
+  get busy(): boolean { return this.submitting || this.googleLoading || this.carregandoOferta || this.ofertaIndisponivel; }
 
   @ViewChild('registerCard', { read: ElementRef }) registerCard?: ElementRef<HTMLElement>;
 
@@ -109,6 +113,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.sessionId = this.ensureSessionId();
     this.registrarEtapaFunil('FORMULARIO_VISUALIZADO');
+    this.carregarOferta(new URLSearchParams(window.location.search).has('revisao_trial'));
   }
 
   ngAfterViewInit(): void {
@@ -199,6 +204,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     const emailUsuario = String(usuario.email || '').trim();
 
     const payload = {
+      ...(this.revisaoOferta !== undefined ? { revisaoOferta: this.revisaoOferta } : {}),
       empresa: {
         nome: this.nomeEmpresaProvisorio(nomeUsuario, emailUsuario),
         tipoEmpresa: this.tipoEmpresa,
@@ -216,17 +222,23 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
 
     this.onboardingV2Service.registerEmpresa(payload).pipe(
       switchMap((response) => this.autenticarAposCadastro(response, emailUsuario, usuario.senha!)),
-      switchMap(() => this.onboardingV2State.refreshProgress())
+      switchMap(() => this.destinoAposCadastro())
     ).subscribe({
-      next: response => {
+      next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
         this.resetFunilSession();
-        this.toastr.success('Conta criada. Complete a configuração inicial.');
+        this.toastr.success(destino === '/billing/pagamento'
+          ? 'Conta criada. Consulte as ofertas para liberar o acesso.'
+          : 'Conta criada. Complete a configuração inicial.');
         this.submitting = false;
-        this.router.navigateByUrl(resolveOnboardingV2RouteFromProgress(response));
+        this.router.navigateByUrl(destino);
       },
       error: err => {
         this.submitting = false;
+        if (err?.status === 409 && this.revisaoOferta !== undefined) {
+          this.recarregarOferta();
+          return;
+        }
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
         this.authError = 'Erro ao concluir cadastro: ' + msg;
         this.toastr.error(this.authError);
@@ -263,6 +275,33 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
         this.authError = 'Não foi possível abrir o login do Google.';
         this.toastr.error(this.authError);
       });
+  }
+
+  recarregarOferta(): void {
+    this.authError = 'Confira as condições atuais antes de continuar o cadastro.';
+    this.carregarOferta(true);
+  }
+
+  private carregarOferta(exigirVinculo: boolean): void {
+    this.carregandoOferta = true;
+    this.ofertaIndisponivel = false;
+    this.diasGratuitos = null;
+    this.revisaoOferta = undefined;
+    this.onboardingV2Service.ofertaExperimentacao().pipe(timeout(8000)).subscribe({
+      next: oferta => {
+        this.carregandoOferta = false;
+        if (!oferta.cadastroIntegrado || !Number.isSafeInteger(oferta.revisao)) {
+          this.ofertaIndisponivel = exigirVinculo;
+          return;
+        }
+        this.revisaoOferta = oferta.revisao;
+        this.diasGratuitos = oferta.habilitada ? oferta.diasGratuitos : null;
+      },
+      error: () => {
+        this.carregandoOferta = false;
+        this.ofertaIndisponivel = exigirVinculo;
+      },
+    });
   }
 
   private inicializarGoogleClient(): void {
@@ -332,26 +371,42 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     this.submitting = true;
     this.googleLoading = true;
 
-    this.onboardingV2Service.registerEmpresaGoogle({ accessToken }).pipe(
+    this.onboardingV2Service.registerEmpresaGoogle({
+      accessToken,
+      ...(this.revisaoOferta !== undefined ? { revisaoOferta: this.revisaoOferta } : {}),
+    }).pipe(
       switchMap((registerResponse) => this.autenticarAposCadastroGoogle(registerResponse)),
-      switchMap(() => this.onboardingV2State.refreshProgress())
+      switchMap(() => this.destinoAposCadastro())
     ).subscribe({
-      next: progress => {
+      next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
         this.resetFunilSession();
-        this.toastr.success('Conta criada. Complete a configuração inicial.');
+        this.toastr.success(destino === '/billing/pagamento'
+          ? 'Conta criada. Consulte as ofertas para liberar o acesso.'
+          : 'Conta criada. Complete a configuração inicial.');
         this.submitting = false;
         this.googleLoading = false;
-        this.router.navigateByUrl(resolveOnboardingV2RouteFromProgress(progress));
+        this.router.navigateByUrl(destino);
       },
       error: err => {
         this.submitting = false;
         this.googleLoading = false;
+        if (err?.status === 409 && this.revisaoOferta !== undefined) {
+          this.recarregarOferta();
+          return;
+        }
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
         this.authError = 'Erro ao entrar com Google: ' + msg;
         this.toastr.error(this.authError);
       }
     });
+  }
+
+  private destinoAposCadastro() {
+    return this.onboardingV2State.refreshProgress().pipe(
+      map(resolveOnboardingV2RouteFromProgress),
+      catchError(erro => erro?.status === 402 ? of('/billing/pagamento') : throwError(() => erro)),
+    );
   }
 
   private autenticarAposCadastro(

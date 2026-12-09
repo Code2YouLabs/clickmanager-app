@@ -9,12 +9,12 @@ import { MatIconModule } from '@angular/material/icon';
 import { MatButtonModule } from '@angular/material/button';
 import { MatProgressSpinnerModule } from '@angular/material/progress-spinner';
 import { ToastrService } from 'ngx-toastr';
-import { distinctUntilChanged, filter, forkJoin } from 'rxjs';
+import { distinctUntilChanged, filter, forkJoin, map, switchMap } from 'rxjs';
 import { BillingService } from '../services/billing.service';
 import { BillingStateService } from '../services/billing-state.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { Usuario } from 'src/app/models/usuario/usuario.model';
-import { BillingAccessResponse } from 'src/app/models/billing-access.model';
+import { BillingAccessResponse, HistoricoComercial } from 'src/app/models/billing-access.model';
 import { PageCardComponent } from 'src/app/components/page-card/page-card.component';
 import { SectionCardComponent } from 'src/app/components/section-card/section-card.component';
 import { MetricCardComponent, MetricCardAccent } from 'src/app/components/metric-card/metric-card.component';
@@ -62,6 +62,30 @@ export class MinhaAssinaturaComponent implements OnInit, OnDestroy {
   resumo: any = null;
   billingAccess: BillingAccessResponse | null = null;
   pagamentos: Pagamento[] = [];
+  comercial: HistoricoComercial | null = null;
+  paginaComercial = 0;
+
+  readonly origensComerciais: Record<string, string> = {
+    EXPERIMENTACAO: 'Experimentação', PAGA: 'Compra paga', ISENCAO: 'Isenção',
+    CONCESSAO: 'Concessão', LEGADA: 'Cobertura legada',
+  };
+  readonly situacoesComerciais: Record<string, string> = {
+    REGULAR: 'Regular', TOLERANCIA: 'Em tolerância', BLOQUEADO: 'Bloqueado',
+    ATUAL: 'Vigente', FUTURA: 'Futura', FUTURO: 'Futuro', ENCERRADA: 'Encerrada',
+    INTENCAO: 'Compra iniciada', EMISSAO_INDETERMINADA: 'Emissão em conciliação',
+    EMITIDA: 'Aguardando confirmação', CONFIRMADA: 'Confirmada', CANCELADA: 'Cancelada',
+    VENCIDA: 'Vencida', ESTORNADA: 'Estornada', EM_DISPUTA: 'Em disputa',
+  };
+
+  get podeAvancarHistorico(): boolean {
+    return !!(this.comercial?.contratacoes.temProxima || this.comercial?.pagamentos.temProxima || this.comercial?.pagamentosLegados.temProxima);
+  }
+
+  conferirCompra(paymentReference: string): void {
+    sessionStorage.setItem('billing_checkout_pending', JSON.stringify({ paymentReference }));
+    void this.router.navigate(['/billing/return']);
+  }
+
   usuario?: Usuario | null;
   acessoNegado = false;
   resumoCarregado = false;
@@ -96,6 +120,7 @@ export class MinhaAssinaturaComponent implements OnInit, OnDestroy {
     this.authService.usuario$.pipe(
       filter((u): u is Usuario => !!u),
       distinctUntilChanged((a, b) => a.id === b.id && a.proprietario === b.proprietario),
+      takeUntil(this.destroy$),
     ).subscribe(u => {
       this.usuario = u;
       this.acessoNegado = !u?.proprietario;
@@ -113,16 +138,20 @@ export class MinhaAssinaturaComponent implements OnInit, OnDestroy {
     });
   }
 
-  carregarResumo(): void {
+  carregarResumo(pagina = this.paginaComercial): void {
     if (this.carregandoResumo || this.acessoNegado) return;
     this.carregandoResumo = true;
     this.loading = true;
     this.error = null;
     forkJoin({
-      resumo: this.billingService.resumoAssinatura(),
-      access: this.billingService.obterStatus()
-    }).subscribe({
-      next: ({ resumo, access }) => {
+      access: this.billingService.obterStatus(),
+      dados: this.billingService.modoCheckout().pipe(switchMap(modo => modo.jornadaComercial
+        ? this.billingService.historicoComercial(pagina).pipe(map(comercial => ({ comercial, resumo: null })))
+        : this.billingService.resumoAssinatura().pipe(map(resumo => ({ resumo, comercial: null }))))),
+    }).pipe(takeUntil(this.destroy$)).subscribe({
+      next: ({ dados: { resumo, comercial }, access }) => {
+        this.comercial = comercial;
+        this.paginaComercial = pagina;
         this.billingAccess = access;
         this.billingState.setFromResponse(access);
         this.resumo = resumo;
@@ -232,6 +261,10 @@ export class MinhaAssinaturaComponent implements OnInit, OnDestroy {
   }
 
   get pageHeaderActionLabel(): string | undefined {
+    if (this.comercial?.conciliacaoLegada) return undefined;
+    if (this.comercial && !this.acessoNegado && !this.loading && !this.error) {
+      return this.comercial.compraPendente ? 'Consultar compra' : 'Consultar ofertas';
+    }
     return this.podeTrocarPlano && !this.acessoNegado ? this.ctaPlanoLabel : undefined;
   }
 
@@ -346,6 +379,10 @@ export class MinhaAssinaturaComponent implements OnInit, OnDestroy {
   }
 
   irParaPlanos(): void {
+    if (this.comercial?.compraPendente) {
+      this.conferirCompra(this.comercial.compraPendente);
+      return;
+    }
     this.router.navigate(['/billing/pagamento']);
   }
 }

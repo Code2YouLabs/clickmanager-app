@@ -1,7 +1,7 @@
 <app-page-card
   titulo="Minha assinatura"
-  subtitulo="Consulte seu plano, cobrança e histórico de pagamentos."
-  [botaoTexto]="isMobile ? undefined : pageHeaderActionLabel"
+  subtitulo="Consulte seu acesso, suas contratações e cobranças."
+  [botaoTexto]="isMobile || comercial?.compraPendente ? undefined : pageHeaderActionLabel"
   botaoIcone="swap_horiz"
   [botaoRota]="['/billing/pagamento']">
 
@@ -22,6 +22,92 @@
       <strong>{{ error }}</strong>
       <p>Não foi possível montar o estado completo da assinatura.</p>
       <button mat-stroked-button type="button" (click)="carregarResumo()">Tentar novamente</button>
+    </div>
+  } @else if (comercial) {
+    @let dados = comercial;
+    <div class="assinatura-page">
+      <app-section-card title="Acesso comercial">
+        @if (dados.conciliacaoLegada) {
+          <p>O histórico legado desta empresa precisa de conciliação antes de novas contratações.</p>
+          <p>{{ billingAccess?.allowed ? 'O acesso atual segue a cobertura anterior.' : 'O acesso atual está bloqueado.' }}</p>
+        } @else {
+          <p><strong>{{ situacoesComerciais[dados.acesso.estado] }}</strong></p>
+          @for (origem of dados.acesso.origens; track origem) {
+            <p>{{ origensComerciais[origem] || origem }}</p>
+          }
+          @if (dados.acesso.ultimoDiaRegular) {
+            <p>Último dia regular {{ dados.acesso.ultimoDiaRegular | date:'dd/MM/yyyy' }}</p>
+          }
+          @if (dados.acesso.ultimoDiaTolerado && dados.acesso.ultimoDiaTolerado !== dados.acesso.ultimoDiaRegular) {
+            <p>Último dia de tolerância {{ dados.acesso.ultimoDiaTolerado | date:'dd/MM/yyyy' }}</p>
+          }
+        }
+        @if (dados.compraPendente; as referencia) {
+          <button mat-stroked-button type="button" (click)="conferirCompra(referencia)">Consultar compra em andamento</button>
+        }
+      </app-section-card>
+
+      @if (dados.experimentacao; as trial) {
+        <app-section-card title="Experimentação">
+          <p>{{ situacoesComerciais[trial.fase] || trial.fase }}</p>
+          <p>Início {{ trial.inicio | date:'dd/MM/yyyy' }} · Fim exclusivo {{ trial.fimExclusivo | date:'dd/MM/yyyy' }}</p>
+        </app-section-card>
+      }
+
+      <app-section-card title="Contratações">
+        @for (contratacao of dados.contratacoes.itens; track contratacao.id) {
+          <dl class="assinatura-meta f-s-14">
+            <div class="meta-row"><dt>Origem</dt><dd>{{ origensComerciais[contratacao.origem] || contratacao.origem }}</dd></div>
+            @if (contratacao.compra; as compra) {
+              <div class="meta-row"><dt>Plano contratado</dt><dd>{{ compra.oferta.nome }}</dd></div>
+              <div class="meta-row"><dt>Período adquirido</dt><dd>{{ compra.oferta.meses }} mês(es)</dd></div>
+              <div class="meta-row"><dt>Valor total</dt><dd>{{ compra.oferta.valorFinal / 100 | currency:compra.oferta.moeda }}</dd></div>
+              @if (compra.oferta.codigoBeneficio) {
+                <div class="meta-row"><dt>Benefício</dt><dd>{{ compra.oferta.codigoBeneficio }}</dd></div>
+              }
+            }
+            <div class="meta-row"><dt>Situação</dt><dd>{{ situacoesComerciais[contratacao.fase] }}</dd></div>
+            <div class="meta-row"><dt>Início</dt><dd>{{ contratacao.inicio | date:'dd/MM/yyyy' }}</dd></div>
+            <div class="meta-row"><dt>Fim exclusivo</dt><dd>{{ contratacao.fimExclusivo | date:'dd/MM/yyyy' }}</dd></div>
+          </dl>
+        } @empty { <p>Nenhuma contratação nesta página.</p> }
+      </app-section-card>
+
+      <app-section-card title="Histórico de compras">
+        @for (compra of dados.pagamentos.itens; track compra.id) {
+          <dl class="assinatura-meta f-s-14">
+            <div class="meta-row"><dt>Oferta aceita</dt><dd>{{ compra.oferta.nome }}</dd></div>
+            <div class="meta-row"><dt>Data</dt><dd>{{ compra.criadaEm | date:'dd/MM/yyyy' }}</dd></div>
+            <div class="meta-row"><dt>Valor total</dt><dd>{{ compra.oferta.valorFinal / 100 | currency:compra.oferta.moeda }}</dd></div>
+            <div class="meta-row"><dt>Situação</dt><dd>{{ situacoesComerciais[compra.estado] || compra.estado }}</dd></div>
+            @if (compra.requerConciliacao) { <div class="meta-row"><dt>Revisão</dt><dd>Conciliação necessária</dd></div> }
+          </dl>
+        } @empty { <p>Nenhuma compra nesta página.</p> }
+      </app-section-card>
+      @if (dados.pagamentosLegados.itens.length) {
+        <app-section-card title="Pagamentos legados">
+          @for (pagamento of dados.pagamentosLegados.itens; track pagamento.id) {
+            <dl class="assinatura-meta f-s-14">
+              <div class="meta-row"><dt>Situação</dt><dd>{{ getStatusLabel(pagamento.estado) }}</dd></div>
+              @if (pagamento.valor !== null) {
+                <div class="meta-row"><dt>Valor registrado</dt><dd>{{ pagamento.valor | number:'1.2-2':'pt-BR' }}</dd></div>
+              }
+              @if (pagamento.criadoEm) {
+                <div class="meta-row"><dt>Criado em</dt><dd>{{ pagamento.criadoEm | date:'dd/MM/yyyy' }}</dd></div>
+              }
+              @if (pagamento.confirmadoEm) {
+                <div class="meta-row"><dt>Confirmado em</dt><dd>{{ pagamento.confirmadoEm | date:'dd/MM/yyyy' }}</dd></div>
+              }
+            </dl>
+          }
+        </app-section-card>
+      }
+        @if (paginaComercial > 0 || podeAvancarHistorico) {
+          <div class="d-flex flex-wrap gap-10">
+            <button mat-stroked-button type="button" [disabled]="paginaComercial === 0" (click)="carregarResumo(paginaComercial - 1)">Anterior</button>
+            <button mat-stroked-button type="button" [disabled]="!podeAvancarHistorico" (click)="carregarResumo(paginaComercial + 1)">Próxima</button>
+          </div>
+        }
     </div>
   } @else {
     <div class="assinatura-page">

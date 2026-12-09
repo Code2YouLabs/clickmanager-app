@@ -254,7 +254,10 @@ export class ClickWhatsAppPage implements OnInit {
     if (preferencia.quarentena) return 'Em quarentena';
     return preferencia.pausada ? 'Pausados' : 'Preferência ativa';
   }
-  get direitoAtivo() { return !!(this.config?.direito.global && this.config.direito.local); }
+  get direitoAtivo() {
+    const direito = this.config?.direito;
+    return !!(direito?.global && direito.local && direito.uso?.concedido !== false);
+  }
   get acoes() { return this.config?.acoesPermitidas; }
   get podeEnviar() { return this.direitoAtivo && !!this.config?.aplicacaoAutorizada && !!this.acoes?.enviarMensagem; }
   get pendente() { return this.envios.pendente; }
@@ -312,7 +315,7 @@ export class ClickWhatsAppPage implements OnInit {
         || anterior.estado?.observadoEm !== config.estado?.observadoEm
         || anterior.estado?.observado !== config.estado?.observado) this.verificacaoFalhou = false;
       if (anterior && (anterior.conexao !== config.conexao
-        || (this.qrModal && (!config.direito.local || !config.direito.global || !config.aplicacaoAutorizada
+        || (this.qrModal && (!this.direitoAtivo || !config.aplicacaoAutorizada
           || (!config.acoesPermitidas?.gerarQr && config.estado?.observado !== 'ABERTA')))
         || (anterior.acoesPermitidas?.consultarHistorico && !config.acoesPermitidas?.consultarHistorico)
         || (anterior.acoesPermitidas?.enviarMensagem && !config.acoesPermitidas?.enviarMensagem))) {
@@ -608,19 +611,18 @@ export class ClickWhatsAppPage implements OnInit {
   }
 
   private verificarPeriodicamente() {
-    if (this.documento.hidden || this.acao || this.verificandoConexao || !this.direitoAtivo) return;
+    if (this.documento.hidden || this.acao || this.verificandoConexao) return;
     const aguardandoQr = !!this.qrModal && this.etapaConexao === 'aguardando';
     if (Date.now() < this.proximaVerificacao) return;
-    if (this.modal && !aguardandoQr) return;
     this.proximaVerificacao = Date.now() + (aguardandoQr ? 10000 : 30000);
     this.zone.run(() => {
       if (aguardandoQr && this.acoes?.reconciliar && this.verificacoesQr < 30) {
         this.verificacoesQr++;
         void this.verificarConexao();
-      } else if (!this.modal) {
+      } else {
         const observadaEm = Date.parse(this.config?.estado?.observadoEm ?? '');
         const vencendo = !Number.isFinite(observadaEm) || Date.now() - observadaEm >= 30000;
-        if (this.acoes?.reconciliar && this.config?.provisionamento?.situacao === 'PROVISIONADA' && vencendo) {
+        if (!this.modal && this.direitoAtivo && this.acoes?.reconciliar && this.config?.provisionamento?.situacao === 'PROVISIONADA' && vencendo) {
           void this.verificarConexao();
         } else void this.carregar();
       }

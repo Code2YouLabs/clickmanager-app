@@ -3,7 +3,7 @@ import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-founda
 import { PageCardComponent } from 'src/app/components/page-card/page-card.component';
 import { SectionCardComponent } from 'src/app/components/section-card/section-card.component';
 import { MobileTotalBarComponent } from 'src/app/components/mobile-total-bar/mobile-total-bar.component';
-import { Subject, takeUntil, finalize } from 'rxjs';
+import { Subject, takeUntil, finalize, forkJoin, switchMap, of, timeout } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -16,7 +16,7 @@ import { BillingStateService } from 'src/app/pages/billing/services/billing-stat
 import { BillingService } from 'src/app/pages/billing/services/billing.service';
 import { PlanoPublico } from 'src/app/types/plano-publico.type';
 import { CardHeaderComponent } from 'src/app/components/card-header/card-header.component';
-import { BillingAccessResponse } from 'src/app/models/billing-access.model';
+import { AceiteComercial, BillingAccessResponse, CotacaoComercial } from 'src/app/models/billing-access.model';
 import { TablerIconsModule } from 'angular-tabler-icons';
 import { PricingCardComponent } from 'src/app/components/pricing-card/pricing-card.component';
 import { AuthService } from 'src/app/services/auth.service';
@@ -39,11 +39,27 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
   ngOnDestroy(): void { this.destroy$.next(); this.destroy$.complete(); }
   expandirPlano(id: number, expanded: boolean): void { this.mobilePlanoAberto = expanded ? id : null; }
   tentarNovamente(): void { this.billing ? this.verificarPlanos() : this.carregarStatus(); }
-  get podePagarMobile(): boolean { return this.podePagar && this.isProprietario && !this.loading && !this.carregandoPlanos && !this.erroPlanos; }
+  get podePagarMobile(): boolean { return this.acaoDisponivel; }
   pagarMobile(): void { if (this.podePagarMobile) this.irParaPagamento(); }
 
   billing: BillingAccessResponse | null = null;
   loading = false;
+  jornadaComercial = false;
+  cotacao: CotacaoComercial | null = null;
+  compraPendente: string | null = null;
+  conciliacaoLegada = false;
+
+  get textoAcao(): string {
+    if (this.compraPendente) return 'Consultar compra';
+    if (!this.jornadaComercial) return 'Pagar agora';
+    if (!this.cotacao) return 'Consultar oferta';
+    return this.cotacao.oferta.valorFinal === 0 ? 'Confirmar contratação' : 'Aceitar e pagar';
+  }
+
+  get acaoDisponivel(): boolean {
+    return this.isProprietario && !this.loading && !this.carregandoPlanos && !this.erroPlanos &&
+      (!!this.compraPendente || (this.podePagar && !this.conciliacaoLegada && (!this.cotacao || this.cotacao.pagamentoDisponivel || this.cotacao.oferta.valorFinal === 0)));
+  }
   ownerDenied = false;
   returnUrl: string | null = null;
   planos: PlanoPublico[] = [];
@@ -70,18 +86,13 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
     this.planoIdParam = this.parsePlanoId(this.route.snapshot.queryParamMap.get('planoId'));
     this.billing = this.billingState.snapshot;
 
-    if (!this.billing) {
-      this.carregarStatus();
-    } else {
-      this.verificarPlanos();
-      this.carregarStatus();
-    }
+    this.carregarStatus();
   }
 
   private carregarStatus(): void {
     this.carregandoPlanos = true;
     this.erroPlanos = null;
-    this.billingService.obterStatus().subscribe({
+    this.billingService.obterStatus().pipe(takeUntil(this.destroy$)).subscribe({
       next: (resp) => {
         this.billingState.setFromResponse(resp);
         this.billing = resp;
@@ -91,7 +102,9 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
         // se 402, o interceptor já redireciona. Aqui evitamos travar o botão.
         this.billing = this.billingState.snapshot;
         this.carregandoPlanos = false;
-        if (!this.billing) {
+        if (this.billing) {
+          this.verificarPlanos();
+        } else {
           this.erroPlanos = 'Não foi possível carregar o status de assinatura.';
           this.toastr.error(this.erroPlanos);
         }
@@ -102,8 +115,16 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
   private verificarPlanos(): void {
     this.carregandoPlanos = true;
     this.erroPlanos = null;
-    this.billingService.listarPlanosInternos().subscribe({
-      next: (planos) => {
+    forkJoin({
+      planos: this.billingService.listarPlanosInternos(),
+      historico: this.billingService.modoCheckout().pipe(switchMap(modo => {
+        this.jornadaComercial = modo.jornadaComercial;
+        return modo.jornadaComercial ? this.billingService.historicoComercial() : of(null);
+      })),
+    }).pipe(takeUntil(this.destroy$)).subscribe({
+      next: ({ planos, historico }) => {
+        this.compraPendente = historico?.compraPendente ?? null;
+        this.conciliacaoLegada = historico?.conciliacaoLegada === true;
         this.carregandoPlanos = false;
         this.planos = [...(planos || [])].sort((a, b) => (a.ordem_exibicao || a.ordemExibicao || 0) - (b.ordem_exibicao || b.ordemExibicao || 0));
         const planoPreferido =
@@ -239,12 +260,23 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
   }
 
   selecionar(plano: PlanoPublico): void {
+    if (this.loading || this.planoSelecionado?.id === plano.id) return;
+    this.cotacao = null;
     this.planoSelecionado = plano;
     if (plano?.id) {
       sessionStorage.setItem('billing_selected_plan', plano.id.toString());
     }
   }
   irParaPagamento(): void {
+    if (!this.acaoDisponivel) return;
+    if (this.compraPendente) {
+      this.abrirResultado(this.compraPendente);
+      return;
+    }
+    if (this.jornadaComercial) {
+      this.prosseguirJornada();
+      return;
+    }
     if (!this.planoSelecionado?.id) {
       this.toastr.warning('Selecione um plano para continuar.');
       return;
@@ -253,10 +285,7 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
     this.loading = true;
     this.billingService.checkoutAssinatura(this.planoSelecionado.id).pipe(finalize(() => this.loading = false)).subscribe({
       next: (resp: CheckoutResponse) => {
-        const outcome = `${resp?.outcome || ''}`.toUpperCase()
-          || (resp?.requiresPayment ? 'PAYMENT_REQUIRED' : '')
-          || (resp?.benefitApplied ? 'BENEFIT_APPLIED' : '')
-          || (!resp?.requiresPayment ? 'ALREADY_REGULAR' : '');
+        const outcome = `${resp?.outcome || ''}`.toUpperCase();
         const initPoint = resp?.initPoint || (resp as any)?.invoiceUrl;
 
         if (outcome === 'PAYMENT_REQUIRED') {
@@ -298,6 +327,61 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
         this.loading = false;
       }
     });
+  }
+
+  voltarParaPlanos(): void {
+    this.cotacao = null;
+  }
+
+  private prosseguirJornada(): void {
+    const planoId = this.planoSelecionado?.id;
+    if (!planoId) return;
+    this.loading = true;
+    if (!this.cotacao) {
+      this.billingService.cotar(planoId).pipe(takeUntil(this.destroy$), finalize(() => this.loading = false))
+        .subscribe({
+          next: cotacao => this.cotacao = cotacao,
+          error: () => this.toastr.error('Não foi possível consultar a oferta.'),
+        });
+      return;
+    }
+
+    const { aplicacaoBeneficioId, valorFinal, moeda, meses, tolerancia } = this.cotacao.oferta;
+    const condicoes = { planoId, aplicacaoBeneficioId, valorFinal, moeda, meses, tolerancia, versaoOferta: this.cotacao.versaoOferta };
+    const storageKey = `billing_aceite:${this.billing?.empresaId}:${JSON.stringify(condicoes)}`;
+    const chave = sessionStorage.getItem(storageKey) || crypto.randomUUID();
+    sessionStorage.setItem(storageKey, chave);
+    const aceite: AceiteComercial = { ...condicoes, chave };
+
+    this.billingService.aceitar(aceite).pipe(timeout(20000), takeUntil(this.destroy$),
+      finalize(() => this.loading = false)).subscribe({
+      next: resposta => {
+        if (!resposta.paymentReference) {
+          this.toastr.error('A referência da compra está indisponível. Consulte Minha assinatura.');
+          return;
+        }
+        sessionStorage.removeItem(storageKey);
+        sessionStorage.setItem('billing_checkout_pending', JSON.stringify(resposta));
+        if (resposta.outcome === 'PAYMENT_REQUIRED' && resposta.initPoint) {
+          window.location.assign(resposta.initPoint);
+        } else {
+          this.abrirResultado(resposta.paymentReference);
+        }
+      },
+      error: erro => {
+        if (erro?.status >= 400 && erro?.status < 500) {
+          sessionStorage.removeItem(storageKey);
+          this.cotacao = null;
+          this.verificarPlanos();
+        }
+        this.toastr.error(erro?.error?.message || 'O aceite ainda não pôde ser verificado. Use a mesma oferta para tentar novamente.');
+      },
+    });
+  }
+
+  private abrirResultado(paymentReference: string): void {
+    sessionStorage.setItem('billing_checkout_pending', JSON.stringify({ paymentReference }));
+    void this.router.navigate(['/billing/return']);
   }
 
   voltar(): void {

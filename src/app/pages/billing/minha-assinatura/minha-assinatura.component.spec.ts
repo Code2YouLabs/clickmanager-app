@@ -56,10 +56,11 @@ describe('MinhaAssinaturaComponent', () => {
 
   function setup(resumo: any = resumoBase): void {
     usuario$ = new Subject<any>();
-    billingService = jasmine.createSpyObj<BillingService>('BillingService', ['resumoAssinatura', 'obterStatus']);
+    billingService = jasmine.createSpyObj<BillingService>('BillingService', ['resumoAssinatura', 'obterStatus', 'modoCheckout']);
     billingState = jasmine.createSpyObj<BillingStateService>('BillingStateService', ['setFromResponse', 'formatDaysLabel']);
     toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['error']);
 
+    billingService.modoCheckout.and.returnValue(of({ jornadaComercial: false }));
     billingService.resumoAssinatura.and.returnValue(of(resumo));
     billingService.obterStatus.and.returnValue(of(access));
     billingState.formatDaysLabel.and.callFake((days?: number | null) => {

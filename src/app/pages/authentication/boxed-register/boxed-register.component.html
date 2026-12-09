@@ -6,6 +6,13 @@
         <div class="auth-intro">
           <h1 id="register-title">Crie sua conta</h1>
           <p>Informe seus dados para começar no ClickManager.</p>
+          @if (diasGratuitos !== null) {
+            <p>Experimentação de {{ diasGratuitos }} {{ diasGratuitos === 1 ? 'dia' : 'dias' }} a partir do cadastro.</p>
+          }
+          @if (ofertaIndisponivel) {
+            <p role="status">A oferta está indisponível neste momento.</p>
+            <button mat-button type="button" (click)="recarregarOferta()">Consultar novamente</button>
+          }
         </div>
       </header>
       <button type="button" mat-stroked-button class="auth-google-btn" [disabled]="busy" [attr.aria-busy]="googleLoading" (click)="handleGoogleClick()">

@@ -18,6 +18,9 @@
       Vencimento: {{ billing?.expiresAt | date:'dd/MM/yyyy' }}
     </p>
 
+    @if (cotacao) {
+      <ng-container [ngTemplateOutlet]="ofertaSelecionada"></ng-container>
+    } @else {
     <div class="row m-t-32 p-t-16">
       @for (plano of planos; track plano.id) {
       <div class="col-sm-6 col-lg-4 m-b-16">
@@ -35,11 +38,12 @@
     </div>
 
     <ng-container [ngTemplateOutlet]="resumoPlano"></ng-container>
+    }
 
     <div class="m-t-16 d-flex flex-wrap gap-10 align-items-center">
-      <button mat-flat-button color="primary" (click)="irParaPagamento()" [disabled]="loading">
+      <button mat-flat-button color="primary" (click)="irParaPagamento()" [disabled]="!acaoDisponivel">
         <mat-icon *ngIf="loading" class="m-r-6">hourglass_top</mat-icon>
-        Pagar agora
+        {{ textoAcao }}
       </button>
       <button mat-stroked-button color="primary" (click)="voltar()">Voltar</button>
     </div>
@@ -52,7 +56,30 @@
 
 </ng-template>
 
+<ng-template #ofertaSelecionada>
+    @if (cotacao; as cotacaoAtual) {
+      <app-section-card title="Condições da contratação">
+        <p><strong>{{ cotacaoAtual.oferta.nome }}</strong></p>
+        <p>Período adquirido de {{ cotacaoAtual.oferta.meses }} {{ cotacaoAtual.oferta.meses === 1 ? 'mês' : 'meses' }}</p>
+        <p>Tolerância de {{ cotacaoAtual.oferta.tolerancia }} {{ cotacaoAtual.oferta.tolerancia === 1 ? 'dia' : 'dias' }}</p>
+        @if (cotacaoAtual.oferta.codigoBeneficio) {
+          <p>Benefício {{ cotacaoAtual.oferta.codigoBeneficio }}</p>
+          <p>Valor original {{ cotacaoAtual.oferta.valorOriginal / 100 | currency:cotacaoAtual.oferta.moeda:'symbol':'1.2-2':'pt-BR' }}</p>
+        }
+        <p><strong>Total {{ cotacaoAtual.oferta.valorFinal / 100 | currency:cotacaoAtual.oferta.moeda:'symbol':'1.2-2':'pt-BR' }}</strong></p>
+        @if (!cotacaoAtual.pagamentoDisponivel && cotacaoAtual.oferta.valorFinal > 0) {
+          <p>O pagamento está indisponível neste ambiente.</p>
+        }
+        <button mat-stroked-button type="button" (click)="voltarParaPlanos()" [disabled]="loading">Voltar aos planos</button>
+      </app-section-card>
+    }
+
+</ng-template>
+
 <ng-template #resumoPlano>
+    @if (conciliacaoLegada) {
+      <p role="status">O histórico legado da empresa precisa de conciliação antes de uma nova contratação.</p>
+    }
     <div class="selected-plan-summary m-t-24" *ngIf="planoSelecionado as plano">
       <div class="selected-plan-summary__label">Plano selecionado</div>
       <div class="selected-plan-summary__badge" *ngIf="benefitCodeSelecionado as code">
@@ -74,7 +101,6 @@
         {{ descricao }}
       </div>
     </div>
-
 </ng-template>
 
 @if (isMobile) {
@@ -90,6 +116,8 @@
         <div class="billing-mobile__state" role="status"><mat-spinner diameter="28" />Carregando planos...</div>
       } @else if (erroPlanos) {
         <div class="billing-mobile__state" role="alert"><p>{{ erroPlanos }}</p><button mat-stroked-button type="button" (click)="tentarNovamente()">Tentar novamente</button></div>
+      } @else if (cotacao) {
+        <ng-container [ngTemplateOutlet]="ofertaSelecionada"></ng-container>
       } @else if (!planos.length) {
         <div class="billing-mobile__state"><strong>Nenhum plano disponível</strong><p>Tente carregar os planos novamente.</p><button mat-stroked-button type="button" (click)="tentarNovamente()">Recarregar planos</button></div>
       } @else {
@@ -113,6 +141,6 @@
     <app-mobile-total-bar appearance="actions" [expandable]="false" [reserveSpace]="true" [avoidKeyboard]="true"
       actionForm="billing-mobile-content" bottomAnchorSelector=".mobile-bottom-nav"
       bottomOffset="var(--mobile-bottom-nav-height, calc(60px + env(safe-area-inset-bottom, 0px)))" [attachedToBottomNav]="true"
-      [actionText]="loading ? 'Aguarde...' : 'Pagar agora'" actionIcon="payments" actionAriaLabel="Pagar o plano selecionado" [actionDisabled]="!podePagarMobile" [loading]="loading" (action)="pagarMobile()" />
+      [actionText]="loading ? 'Aguarde...' : textoAcao" actionIcon="payments" [actionAriaLabel]="textoAcao" [actionDisabled]="!podePagarMobile" [loading]="loading" (action)="pagarMobile()" />
   </app-page-card>
 } @else { <ng-container [ngTemplateOutlet]="desktopPagamento"></ng-container> }

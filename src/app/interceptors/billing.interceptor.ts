@@ -27,7 +27,9 @@ export class BillingInterceptor implements HttpInterceptor {
   ];
   private allowedWhenBlockedRoutes = [
     '/page/suporte',
-    '/page/suporte/'
+    '/page/suporte/',
+    '/billing/minha-assinatura',
+    '/billing/confirmacao'
   ];
 
   constructor(

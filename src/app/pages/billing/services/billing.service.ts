@@ -1,14 +1,18 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map } from 'rxjs/operators';
 import { ApiService } from 'src/app/services/api.service';
-import { BillingAccessResponse, CheckoutResponse } from 'src/app/models/billing-access.model';
+import { AceiteComercial, BillingAccessResponse, CheckoutResponse, CotacaoComercial, HistoricoComercial } from 'src/app/models/billing-access.model';
+import { SILENT_REQUEST } from 'src/app/interceptors/loading.interceptor';
 import { PlanoPublico } from 'src/app/types/plano-publico.type';
 
 @Injectable({ providedIn: 'root' })
 export class BillingService {
   private readonly endpoint = 'api/billing';
   private readonly assinaturaCheckoutEndpoint = 'api/assinaturas/checkout';
+
+  private readonly jornadaEndpoint = `${this.assinaturaCheckoutEndpoint}/jornada`;
 
   constructor(private api: ApiService) {}
 
@@ -22,6 +26,31 @@ export class BillingService {
 
   checkoutAssinatura(planoId: number): Observable<CheckoutResponse> {
     return this.api.post<CheckoutResponse>(this.assinaturaCheckoutEndpoint, { planoId });
+  }
+
+  modoCheckout(): Observable<{ jornadaComercial: boolean }> {
+    return this.api.get<{ jornadaComercial: boolean }>(`${this.assinaturaCheckoutEndpoint}/modo`);
+  }
+
+  cotar(planoId: number): Observable<CotacaoComercial> {
+    return this.consultar<CotacaoComercial>(`${this.jornadaEndpoint}/oferta?planoId=${planoId}`);
+  }
+
+  aceitar(aceite: AceiteComercial): Observable<CheckoutResponse> {
+    return this.api.post<CheckoutResponse>(`${this.jornadaEndpoint}/aceite`, aceite);
+  }
+
+  historicoComercial(pagina = 0): Observable<HistoricoComercial> {
+    return this.consultar<HistoricoComercial>(`${this.jornadaEndpoint}/historico?pagina=${pagina}`);
+  }
+
+  retomarCheckout(paymentReference: string): Observable<CheckoutResponse> {
+    return this.api.post<CheckoutResponse>(`${this.jornadaEndpoint}/retomar?paymentReference=${encodeURIComponent(paymentReference)}`, {});
+  }
+
+  resultadoCheckout(paymentReference: string): Observable<CheckoutResponse> {
+    const endpoint = paymentReference.startsWith('cm-oferta:') ? this.jornadaEndpoint : this.assinaturaCheckoutEndpoint;
+    return this.consultar<CheckoutResponse>(`${endpoint}/resultado?paymentReference=${encodeURIComponent(paymentReference)}`);
   }
 
   resumoAssinatura(): Observable<any> {
@@ -43,6 +72,10 @@ export class BillingService {
     return this.api.get<any[]>('api/public/planos').pipe(
       map((planos) => (planos || []).map((plano, idx) => this.normalizarPlano(plano, idx)))
     );
+  }
+
+  private consultar<T>(endpoint: string): Observable<T> {
+    return this.api.get<T>(endpoint, undefined, new HttpContext().set(SILENT_REQUEST, true));
   }
 
   private normalizeUrl(url: string): string {

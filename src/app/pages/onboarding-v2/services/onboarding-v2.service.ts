@@ -1,9 +1,12 @@
+import { HttpContext } from '@angular/common/http';
 import { Injectable } from '@angular/core';
 import { Observable } from 'rxjs';
 import { map, switchMap } from 'rxjs/operators';
+import { SILENT_REQUEST } from 'src/app/interceptors/loading.interceptor';
 import { ApiService } from 'src/app/services/api.service';
 import {
   OnboardingProgress,
+  OfertaExperimentacaoPublica,
   OnboardingV2CompanyPayload,
   OnboardingV2ProductsPayload,
   OnboardingV2RegisterRequest,
@@ -23,8 +26,13 @@ export class OnboardingV2Service {
     return this.api.post<OnboardingV2RegisterResponse>(`${this.endpoint}/register-empresa`, payload);
   }
 
-  registerEmpresaGoogle(payload: { credential?: string; accessToken?: string }): Observable<OnboardingV2RegisterResponse> {
+  registerEmpresaGoogle(payload: { credential?: string; accessToken?: string; revisaoOferta?: number }): Observable<OnboardingV2RegisterResponse> {
     return this.api.post<OnboardingV2RegisterResponse>(`${this.endpoint}/google`, payload);
+  }
+
+  ofertaExperimentacao(): Observable<OfertaExperimentacaoPublica> {
+    return this.api.get<OfertaExperimentacaoPublica>('api/public/billing/experimentacao', undefined,
+      new HttpContext().set(SILENT_REQUEST, true));
   }
 
   fetchProgress(): Observable<OnboardingProgress> {

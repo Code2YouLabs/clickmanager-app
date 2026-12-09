@@ -159,7 +159,9 @@ export class CompartilhamentoClickWhatsAppComponent implements OnChanges {
     } catch (e) {
       if (geracao === this.geracao) {
         this.erro = falha(e).mensagem;
-        this.manualPermitido = ![401,402,403].includes(falha(e).status);
+        const proibido = [401, 402, 403].includes(falha(e).status);
+        this.manualPermitido = !proibido;
+        if (proibido) this.disponibilidade = null;
       }
     } finally {
       if (geracao === this.geracao) this.carregando = false;

@@ -1,12 +1,14 @@
 <mat-card class="cardWithShadow billing-card-full">
   <mat-card-content class="d-flex flex-column align-items-center gap-12 p-24">
-    <h3 class="f-w-700 m-0">Validando pagamento...</h3>
-    <p class="text-muted f-s-14 m-0 text-center">
-      Estamos verificando o status da assinatura. Isso pode levar alguns segundos.
-    </p>
+    <h3 class="f-w-700 m-0">Situação da cobrança</h3>
+    <p class="text-muted f-s-14 m-0 text-center" role="status">{{ mensagem }}</p>
     <mat-progress-spinner *ngIf="loading" diameter="48" mode="indeterminate"></mat-progress-spinner>
-    <button mat-flat-button color="primary" (click)="tentarNovamente()" [disabled]="loading">
+    @if (referenciaRetomavel) {
+      <button mat-flat-button color="primary" (click)="retomarPagamento()" [disabled]="retomando">Retomar pagamento</button>
+    }
+    <button mat-stroked-button color="primary" (click)="tentarNovamente()" [disabled]="loading || retomando">
       Tentar novamente
     </button>
+    <a mat-button routerLink="/billing/minha-assinatura">Minha assinatura</a>
   </mat-card-content>
 </mat-card>
