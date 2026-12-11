@@ -52,7 +52,9 @@ export class AppBoxedForgotPasswordComponent {
 
     this.authService.recuperarSenha(email).subscribe({
       next: () => {
-        this.toastr.success('Link de recuperação enviado para o e-mail.');
+        this.toastr.success(this.authService.modoIsolado
+          ? 'Solicitação registrada. Se houver um canal verificado disponível, você receberá a confirmação.'
+          : 'Link de recuperação enviado para o e-mail.');
         this.router.navigate(['/authentication/login']);
       },
       error: (err) => {

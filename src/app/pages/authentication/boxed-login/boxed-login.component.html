@@ -9,10 +9,14 @@
         </div>
       </header>
 
+      @if (identidadeIsolada) {
+        <app-erp-google-button [desafio]="prepararGoogle" [ocupado]="busy" (obtida)="entrarGoogle($event)" />
+      } @else {
       <button type="button" mat-stroked-button class="auth-google-btn" [disabled]="busy" [attr.aria-busy]="googleLoading" (click)="handleGoogleClick()">
         <span class="auth-google-btn__icon"><img src="assets/images/svgs/google-icon.svg" alt="" width="20" height="20" /></span>
         {{ googleLoading ? 'Entrando...' : 'Continuar com Google' }}
       </button>
+      }
       <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
 
       <form #authForm class="auth-form" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy">

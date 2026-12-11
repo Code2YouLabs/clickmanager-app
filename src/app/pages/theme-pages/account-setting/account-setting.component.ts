@@ -1,3 +1,4 @@
+import { SegurancaContaComponent } from './seguranca-conta.component';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-foundation';
 import { PageCardComponent } from 'src/app/components/page-card/page-card.component';
@@ -43,7 +44,7 @@ import { AppNotificacoesComponent } from '../../notificacoes/notificacoes.compon
     MatButtonModule,
     MatDividerModule,
     ReactiveFormsModule,
-    AppNotificacoesComponent
+    AppNotificacoesComponent, SegurancaContaComponent
   ],
   templateUrl: './account-setting.component.html',
   styleUrl: './account-setting.component.scss',
@@ -53,10 +54,12 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
   isMobile = false;
   salvando = false;
   mobileSection: 'dados' | 'endereco' | 'foto' | 'senha' | null = 'dados';
+  get identidadeIsolada(): boolean { return this.authService.modoIsolado; }
+  get exibirSeguranca(): boolean { return this.identidadeIsolada && this.authService.getJwtId() === Number(this.usuarioId); }
   readonly mobileTabs = [
     { value: 'conta', label: 'Conta' },
     { value: 'preferencias', label: 'Preferências' },
-    { value: 'notificacoes', label: 'Notificações' }
+    { value: 'notificacoes', label: 'Notificações' },
   ];
   private readonly responsiveSub = new Subscription();
   get mobileTab(): string { return this.mobileTabs[this.selectedTabIndex]?.value || 'conta'; }
@@ -145,7 +148,7 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
       nome: ['', Validators.required],
       telefone: ['', Validators.required],
       email: [{ value: '', disabled: true }],
-      senhaAtual: ['', Validators.required],
+      senhaAtual: ['', this.identidadeIsolada ? [] : Validators.required],
       novaSenha: [''],
       confirmarNovaSenha: [''],
       enderecoRequest: this.fb.group({
@@ -241,7 +244,8 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
   
     // Adiciona os campos principais (exceto fotoPerfil e enderecoRequest)
     Object.entries(rawValues).forEach(([key, value]) => {
-      if (value !== null && value !== undefined && key !== 'fotoPerfil' && key !== 'enderecoRequest') {
+      if (value !== null && value !== undefined && key !== 'fotoPerfil' && key !== 'enderecoRequest'
+          && !(this.identidadeIsolada && ['senhaAtual', 'novaSenha', 'confirmarNovaSenha'].includes(key))) {
         formData.append(key, String(value));
       }
     });

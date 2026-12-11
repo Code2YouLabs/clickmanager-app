@@ -13,6 +13,14 @@ export class AuthGuard implements CanActivate {
   constructor(private router: Router, private authService: AuthService) {}
 
   canActivate(): Observable<boolean | UrlTree> {
+    if (this.authService.modoIsolado) {
+      return this.authService.restaurarSessao().pipe(catchError(erro => {
+        if ([401, 409, 412].includes(erro?.status)) {
+          return of(this.router.createUrlTree(['/authentication/login']));
+        }
+        return of(this.router.createUrlTree(['/authentication/maintenance']));
+      }));
+    }
     const auth = this.authService as any;
     const token = typeof auth.getToken === 'function' ? (auth.getToken() as string | null) : null;
 

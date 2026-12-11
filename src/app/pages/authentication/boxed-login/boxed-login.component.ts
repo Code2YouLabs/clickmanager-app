@@ -1,3 +1,4 @@
+import { ErpGoogleButtonComponent, ProvaGoogleErp } from '../shared/erp-google-button.component';
 import { AfterViewInit, Component, ElementRef, ViewChild } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
 import {
@@ -53,6 +54,7 @@ type GoogleTokenResponse = {
     FormsModule,
     ReactiveFormsModule,
     BrandingComponent,
+    ErpGoogleButtonComponent,
   ],
   templateUrl: './boxed-login.component.html',
   styleUrls: ['./boxed-login.component.scss'],
@@ -64,6 +66,9 @@ export class AppBoxedLoginComponent implements AfterViewInit {
   googleLoading = false;
   authError: string | null = null;
   @ViewChild('authForm', { read: ElementRef }) authForm?: ElementRef<HTMLFormElement>;
+  protected get identidadeIsolada() { return this.authService.modoIsolado; }
+  protected readonly prepararGoogle = () => this.authService.desafioGoogle(false);
+  @ViewChild(ErpGoogleButtonComponent) private googleErp?: ErpGoogleButtonComponent;
   private googleTokenClient?: GoogleTokenClient;
 
   get busy(): boolean { return this.submitting || this.googleLoading; }
@@ -85,7 +90,7 @@ export class AppBoxedLoginComponent implements AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    if (!environment.googleClientId) {
+    if (this.authService.modoIsolado || !environment.googleClientId) {
       return;
     }
 
@@ -117,7 +122,9 @@ export class AppBoxedLoginComponent implements AfterViewInit {
           return;
         }
 
-        this.authError = 'E-mail ou senha inválidos';
+        this.authError = this.identidadeIsolada
+          ? this.mensagemIdentidade(error?.status, 'E-mail ou senha inválidos')
+          : 'E-mail ou senha inválidos';
         this.toastr.error(this.authError);
       }
     });
@@ -225,10 +232,15 @@ export class AppBoxedLoginComponent implements AfterViewInit {
       return;
     }
 
+    this.entrarGoogle({ accessToken });
+  }
+
+  protected entrarGoogle(prova: ProvaGoogleErp | { accessToken: string }): void {
+    if (this.submitting) return;
     this.submitting = true;
     this.googleLoading = true;
-
-    this.authService.loginGoogle({ accessToken }, this.form.value.lembrar === true).subscribe({
+    this.authError = null;
+    this.authService.loginGoogle(prova, this.form.value.lembrar === true).subscribe({
       next: usuario => {
         this.submitting = false;
         this.googleLoading = false;
@@ -237,11 +249,19 @@ export class AppBoxedLoginComponent implements AfterViewInit {
       error: err => {
         this.submitting = false;
         this.googleLoading = false;
-        const msg = err?.error?.message || err?.message || 'Não foi possível entrar com Google.';
+        const msg = this.identidadeIsolada ? this.mensagemIdentidade(err?.status, 'Não foi possível entrar com Google.')
+          : err?.error?.message || err?.message || 'Não foi possível entrar com Google.';
         this.authError = msg;
         this.toastr.error(msg);
+        this.googleErp?.renovar();
       }
     });
   }
-  
+  private mensagemIdentidade(status: number | undefined, padrao: string): string {
+    if (status === 412) return 'Use um navegador com suporte à coordenação de sessões em HTTPS.';
+    if (status === 429) return 'Muitas tentativas. Aguarde para tentar novamente.';
+    if (status === 403) return 'A origem ou a proteção da solicitação foi recusada.';
+    if (status === 0 || status === 503 || status === undefined) return 'Serviço de autenticação indisponível. Tente novamente.';
+    return padrao;
+  }
 }

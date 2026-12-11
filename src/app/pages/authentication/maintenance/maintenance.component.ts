@@ -1,3 +1,4 @@
+import { environment } from '../../../../environments/environment';
 import { Component } from '@angular/core';
 import { RouterModule } from '@angular/router';
 import { MaterialModule } from '../../../material.module';
@@ -8,4 +9,6 @@ import { MaterialModule } from '../../../material.module';
   imports: [RouterModule, MaterialModule],
   templateUrl: './maintenance.component.html',
 })
-export class AppMaintenanceComponent {}
+export class AppMaintenanceComponent {
+  protected readonly identidadeIsolada = environment.identidadeErpIsolada;
+}

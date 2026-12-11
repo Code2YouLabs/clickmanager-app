@@ -1,3 +1,4 @@
+import { ErpGoogleButtonComponent, ProvaGoogleErp } from '../shared/erp-google-button.component';
 import { AfterViewInit, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
 import {
@@ -60,6 +61,7 @@ type GoogleTokenResponse = {
     FormsModule,
     ReactiveFormsModule,
     BrandingComponent,
+    ErpGoogleButtonComponent,
   ],
   templateUrl: './boxed-register.component.html',
   styleUrl: './boxed-register.component.scss',
@@ -70,6 +72,9 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
   private readonly pageTitle = 'Cadastro de Empresa';
   private sessionId = '';
   private readonly tipoEmpresa = TipoEmpresa.GRAFICA;
+  protected get identidadeIsolada() { return this.authService.modoIsolado; }
+  protected readonly prepararGoogle = () => this.authService.desafioGoogle(true);
+  @ViewChild(ErpGoogleButtonComponent) private googleErp?: ErpGoogleButtonComponent;
   private googleTokenClient?: GoogleTokenClient;
   submitting = false;
   googleLoading = false;
@@ -101,11 +106,13 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     private authService: AuthService
   ) { }
 
+  protected get minimoSenha(): number { return this.identidadeIsolada ? 12 : 6; }
+
   form = new FormGroup({
     usuario: new FormGroup({
       nome: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
       email: new FormControl<string | null>('', [Validators.required, Validators.email]),
-      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
+      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(this.minimoSenha)]),
       confirmarSenha: new FormControl<string | null>('', [Validators.required]),
     }),
   });
@@ -117,7 +124,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
   }
 
   ngAfterViewInit(): void {
-    if (!environment.googleClientId) {
+    if (this.authService.modoIsolado || !environment.googleClientId) {
       return;
     }
 
@@ -220,9 +227,11 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     this.submitting = true;
     this.authError = null;
 
-    this.onboardingV2Service.registerEmpresa(payload).pipe(
-      switchMap((response) => this.autenticarAposCadastro(response, emailUsuario, usuario.senha!)),
-      switchMap(() => this.destinoAposCadastro())
+    const cadastro = this.identidadeIsolada ? this.authService.cadastrarErp(payload)
+      : this.onboardingV2Service.registerEmpresa(payload).pipe(
+        switchMap(response => this.autenticarAposCadastro(response, emailUsuario, usuario.senha!)),
+      );
+    cadastro.pipe(switchMap(() => this.destinoAposCadastro())
     ).subscribe({
       next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
@@ -368,15 +377,23 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
       return;
     }
 
+    this.cadastrarGoogle({ accessToken });
+  }
+
+  protected cadastrarGoogle(prova: ProvaGoogleErp | { accessToken: string }): void {
+    if (this.submitting) return;
     this.submitting = true;
     this.googleLoading = true;
-
-    this.onboardingV2Service.registerEmpresaGoogle({
-      accessToken,
-      ...(this.revisaoOferta !== undefined ? { revisaoOferta: this.revisaoOferta } : {}),
-    }).pipe(
-      switchMap((registerResponse) => this.autenticarAposCadastroGoogle(registerResponse)),
-      switchMap(() => this.destinoAposCadastro())
+    this.authError = null;
+    const revisao = this.revisaoOferta === undefined ? {} : { revisaoOferta: this.revisaoOferta };
+    const cadastro = 'credential' in prova ? this.authService.cadastrarErp({
+      ...revisao,
+      empresa: { nome: 'Minha empresa', tipoEmpresa: this.tipoEmpresa },
+      usuario: { nome: this.form.value.usuario?.nome?.trim() || 'Responsável' },
+    }, prova) : this.onboardingV2Service.registerEmpresaGoogle({ accessToken: prova.accessToken, ...revisao }).pipe(
+      switchMap(resposta => this.autenticarAposCadastroGoogle(resposta)),
+    );
+    cadastro.pipe(switchMap(() => this.destinoAposCadastro())
     ).subscribe({
       next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
@@ -391,6 +408,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
       error: err => {
         this.submitting = false;
         this.googleLoading = false;
+        this.googleErp?.renovar();
         if (err?.status === 409 && this.revisaoOferta !== undefined) {
           this.recarregarOferta();
           return;

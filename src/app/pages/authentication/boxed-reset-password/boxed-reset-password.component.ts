@@ -41,6 +41,18 @@ export class AppBoxedResetPasswordComponent implements OnInit {
   ) {}
 
   ngOnInit(): void {
+    if (this.authService.modoIsolado) {
+      this.form.controls.novaSenha.setValidators([Validators.required, Validators.minLength(12)]);
+      this.form.controls.novaSenha.updateValueAndValidity();
+      this.token = new URLSearchParams(this.route.snapshot.fragment ?? '').get('prova') ?? '';
+      if (this.token) {
+        history.replaceState(history.state, '', window.location.pathname);
+      } else {
+        this.toastr.error('Não foi encontrada uma prova de recuperação.');
+        void this.router.navigate(['/authentication/login'], { replaceUrl: true });
+      }
+      return;
+    }
     this.route.queryParams.subscribe(params => {
       this.token = params['token'];
       if (!this.token) {
@@ -56,7 +68,7 @@ export class AppBoxedResetPasswordComponent implements OnInit {
 
   submit(): void {
     const senha = this.form.value.novaSenha;
-    if (!this.token || !senha) return;
+    if (!this.token || !senha || this.form.invalid) return;
 
     this.authService.resetarSenha(this.token, senha).subscribe({
       next: () => {

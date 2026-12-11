@@ -15,10 +15,14 @@
           }
         </div>
       </header>
+      @if (identidadeIsolada) {
+        <app-erp-google-button [desafio]="prepararGoogle" [ocupado]="busy" (obtida)="cadastrarGoogle($event)" />
+      } @else {
       <button type="button" mat-stroked-button class="auth-google-btn" [disabled]="busy" [attr.aria-busy]="googleLoading" (click)="handleGoogleClick()">
         <span class="auth-google-btn__icon"><img src="assets/images/svgs/google-icon.svg" alt="" width="20" height="20" /></span>
         {{ googleLoading ? 'Entrando...' : 'Continuar com Google' }}
       </button>
+      }
       <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
 
       <form #authForm class="auth-form" [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="handleEnter($event)" [attr.aria-busy]="busy">
@@ -46,9 +50,9 @@
               <button type="button" mat-icon-button matSuffix [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">
                 <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
               </button>
-              <mat-hint>Use pelo menos 6 caracteres.</mat-hint>
+              <mat-hint>Use pelo menos {{ minimoSenha }} caracteres.</mat-hint>
               @if (usuarioSenhaControl.hasError('required')) { <mat-error>Senha é obrigatória.</mat-error> }
-              @else if (usuarioSenhaControl.hasError('minlength')) { <mat-error>A senha deve ter no mínimo 6 caracteres.</mat-error> }
+              @else if (usuarioSenhaControl.hasError('minlength')) { <mat-error>A senha deve ter no mínimo {{ minimoSenha }} caracteres.</mat-error> }
             </mat-form-field>
           </div>
           <div class="auth-field">

@@ -7,9 +7,11 @@ import {
   HttpErrorResponse
 } from '@angular/common/http';
 import { Observable, throwError, BehaviorSubject } from 'rxjs';
-import { catchError, filter, switchMap, take } from 'rxjs/operators';
+import { catchError, filter, switchMap, take, takeUntil } from 'rxjs/operators';
 import { AuthTokenStorageService } from '../services/auth-token-storage.service';
 import { ToastrService } from 'ngx-toastr';
+import { environment } from '../../environments/environment';
+import { COMANDO_IDENTIDADE_ERP } from '../services/auth-api.service';
 import { AuthService } from '../services/auth.service';
 
 @Injectable()
@@ -24,6 +26,7 @@ export class AuthInterceptor implements HttpInterceptor {
   ) {}
 
   intercept(req: HttpRequest<any>, next: HttpHandler): Observable<HttpEvent<any>> {
+    if (environment.identidadeErpIsolada) return this.interceptarErp(req, next);
     if (this.isDemoEndpoint(req.url)) {
       return next.handle(req);
     }
@@ -59,6 +62,34 @@ export class AuthInterceptor implements HttpInterceptor {
 
         return throwError(() => error);
       })
+    );
+  }
+
+  private interceptarErp(req: HttpRequest<unknown>, next: HttpHandler): Observable<HttpEvent<unknown>> {
+    const url = new URL(req.url, window.location.origin);
+    if (url.origin !== window.location.origin || !url.pathname.startsWith('/api/')
+        || /^\/api\/(public|demo|admin|webhooks)(?:\/|$)/.test(url.pathname)) return next.handle(req);
+
+    const token = this.authService.getToken();
+    if (!token) return next.handle(req);
+    const enviar = (bearer: string) => next.handle(this.addTokenHeader(req, bearer));
+    // Este comando já ocupa o lock da sessão. O serviço de segurança prepara o bearer antes de entrar.
+    if (req.context.get(COMANDO_IDENTIDADE_ERP)) return enviar(token);
+
+    if (this.authService.isAccessTokenExpired(token)) {
+      return this.authService.refreshToken(false, token).pipe(
+        switchMap(({ accessToken }) => enviar(accessToken)),
+        takeUntil(this.authService.invalidouIdentidade),
+      );
+    }
+
+    return enviar(token).pipe(
+      catchError((erro: HttpErrorResponse) => {
+        if (erro.status !== 401 || !this.authService.getToken()) return throwError(() => erro);
+        return this.authService.refreshToken(false, token).pipe(switchMap(({ accessToken }) =>
+          req.method === 'GET' || req.method === 'HEAD' ? enviar(accessToken) : throwError(() => erro)));
+      }),
+      takeUntil(this.authService.invalidouIdentidade),
     );
   }
 

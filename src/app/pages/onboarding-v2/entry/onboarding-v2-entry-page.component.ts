@@ -62,7 +62,7 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     responsavelNome: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
     telefone: [''],
-    senha: ['', [Validators.required, Validators.minLength(6)]],
+    senha: ['', [Validators.required, Validators.minLength(this.authService.modoIsolado ? 12 : 6)]],
     confirmarSenha: ['', [Validators.required]],
   });
 
@@ -172,10 +172,11 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     const payload = this.buildPayload();
     this.loading = true;
 
-    this.onboardingV2Service
-      .registerEmpresa(payload)
-      .pipe(
-        switchMap((response) => this.autenticarAposCadastro(response, payload.usuario.username, payload.usuario.senha)),
+    const cadastro = this.authService.modoIsolado ? this.authService.cadastrarErp(payload)
+      : this.onboardingV2Service.registerEmpresa(payload).pipe(
+        switchMap(response => this.autenticarAposCadastro(response, payload.usuario.username, payload.usuario.senha)),
+      );
+    cadastro.pipe(
         switchMap(() => this.onboardingV2State.refreshProgress()),
         finalize(() => (this.loading = false))
       )

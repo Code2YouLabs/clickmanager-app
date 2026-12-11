@@ -1,4 +1,5 @@
 import { Routes } from '@angular/router';
+import { environment } from '../../../environments/environment';
 
 import { AppBoxedForgotPasswordComponent } from './boxed-forgot-password/boxed-forgot-password.component';
 import { AppBoxedLoginComponent } from './boxed-login/boxed-login.component';
@@ -26,6 +27,11 @@ export const AuthenticationRoutes: Routes = [
         path: 'resetar-senha',
         component: AppBoxedResetPasswordComponent,
       },
+      ...(['confirmar-email', 'confirmar-troca-email'] as const).map(path => ({
+        path,
+        canMatch: [() => environment.identidadeErpIsolada],
+        loadComponent: () => import('./confirmar-email-erp.component').then(pagina => pagina.ConfirmarEmailErpComponent),
+      })),
       {
         path: 'login',
         component: AppBoxedLoginComponent,
@@ -56,15 +62,15 @@ export const AuthenticationRoutes: Routes = [
       },
       {
         path: 'side-forgot-pwd',
-        component: AppSideForgotPasswordComponent,
+        component: environment.identidadeErpIsolada ? AppBoxedForgotPasswordComponent : AppSideForgotPasswordComponent,
       },
       {
         path: 'side-login',
-        component: AppSideLoginComponent,
+        component: environment.identidadeErpIsolada ? AppBoxedLoginComponent : AppSideLoginComponent,
       },
       {
         path: 'side-register',
-        component: AppSideRegisterComponent,
+        component: environment.identidadeErpIsolada ? AppBoxedRegisterComponent : AppSideRegisterComponent,
       },
       {
         path: 'side-two-steps',

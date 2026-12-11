@@ -15,7 +15,7 @@ export class AppComponent implements OnInit {
   constructor(private authService: AuthService) {}
 
   ngOnInit(): void {
-    if (this.authService.isAuthenticated()) {
+    if (!this.authService.modoIsolado && this.authService.isAuthenticated()) {
       this.authService.carregarUsuarioCompleto().subscribe({
         error: () => {
           // ignora falhas em contexto público (ex.: landingpage sem token)
