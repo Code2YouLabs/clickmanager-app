@@ -72,9 +72,18 @@ export class AuthInterceptor implements HttpInterceptor {
 
     const token = this.authService.getToken();
     if (!token) return next.handle(req);
-    const enviar = (bearer: string) => next.handle(this.addTokenHeader(req, bearer));
     // Este comando já ocupa o lock da sessão. O serviço de segurança prepara o bearer antes de entrar.
-    if (req.context.get(COMANDO_IDENTIDADE_ERP)) return enviar(token);
+    if (req.context.get(COMANDO_IDENTIDADE_ERP)) return next.handle(this.addTokenHeader(req, token));
+
+    const leitura = req.method === 'GET' || req.method === 'HEAD';
+    const enviar = (bearer: string) => next.handle(this.addTokenHeader(req, bearer)).pipe(
+      catchError((erro: HttpErrorResponse) => {
+        if (leitura || ![0, 502, 503, 504].includes(erro.status)) return throwError(() => erro);
+        const message = 'O resultado da operação não foi confirmado. Consulte o estado antes de tentar novamente.';
+        this.toastrService.warning(message);
+        return throwError(() => ({ ...erro, userMessage: message, error: { message } }));
+      }),
+    );
 
     if (this.authService.isAccessTokenExpired(token)) {
       return this.authService.refreshToken(false, token).pipe(
@@ -87,7 +96,7 @@ export class AuthInterceptor implements HttpInterceptor {
       catchError((erro: HttpErrorResponse) => {
         if (erro.status !== 401 || !this.authService.getToken()) return throwError(() => erro);
         return this.authService.refreshToken(false, token).pipe(switchMap(({ accessToken }) =>
-          req.method === 'GET' || req.method === 'HEAD' ? enviar(accessToken) : throwError(() => erro)));
+          leitura ? enviar(accessToken) : throwError(() => erro)));
       }),
       takeUntil(this.authService.invalidouIdentidade),
     );

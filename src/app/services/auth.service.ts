@@ -126,7 +126,7 @@ export class AuthService {
         tap(acesso => {
           this.epoca = this.sessaoErp.mudarIdentidade();
           this.invalidou.next();
-          this.estadoComercial?.clear();
+          this.limparEstadoDaIdentidadeAnterior();
           this.usuarioSubject.next(null);
           this.permissionsService.flushPermissions();
           this.persistirAcessoErp(acesso);
@@ -240,11 +240,17 @@ export class AuthService {
   private encerrarLocalmente(): void {
     this.epoca = undefined;
     this.invalidou.next();
-    if (this.modoIsolado) this.estadoComercial?.clear();
+    if (this.modoIsolado) this.limparEstadoDaIdentidadeAnterior();
     this.tokenStorage.limparTokens();
     this.jwtPayload = null;
     this.usuarioSubject.next(null);
     this.permissionsService.flushPermissions();
+  }
+
+  private limparEstadoDaIdentidadeAnterior(): void {
+    this.estadoComercial?.clear();
+    // O ponteiro da última compra é por aba. Chaves de aceite são por empresa e preservam a idempotência.
+    sessionStorage.removeItem('billing_checkout_pending');
   }
 
   temPermissao(permissao: string): boolean {
