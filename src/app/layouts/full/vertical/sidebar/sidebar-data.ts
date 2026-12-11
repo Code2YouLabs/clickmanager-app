@@ -288,6 +288,7 @@ export const navItems: NavItem[] = [
     },
     {
         displayName: 'ClickWhatsApp',
+        featureKey: 'CLICKWHATSAPP',
         iconName: 'message-circle',
         bgcolor: 'primary',
         route: '/page/clickwhatsapp',
