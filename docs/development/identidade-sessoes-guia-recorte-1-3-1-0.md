@@ -47,3 +47,9 @@ Meu perfil inclui Segurança em uma aba no desktop e uma seção na versão móv
 O canal institucional usa o SMTP global do Backend. A recuperação pública continua neutra. O link de redefinição leva a prova em `#prova`, que o App remove do histórico. As mensagens de verificação e de troca levam código de uso único e a rota correspondente. Após reset ou troca de endereço, o Backend rejeita sessões anteriores.
 
 Uma mutação de negócio enviada em modo isolado e encerrada sem resposta, com 502, 503 ou 504 mostra orientação para consultar o estado antes de tentar novamente. O interceptor mantém o status, preserva o tratamento de 401/402/403 e evita reenviar mutações. A garantia de deduplicação continua sendo a de cada contrato. O aviso global de validade segue no fluxo comercial existente.
+
+## Conclusão de regularização assistida
+
+O titular abre o link institucional para `/authentication/regularizar-identidade` no modo isolado. A página reutiliza o formulário de nova senha e remove o fragmento da URL antes de submeter. O serviço usa o bootstrap CSRF e chama `POST /auth/v2/concluir-regularizacao` com prova e senha. A confirmação HTTP 204 leva ao login e encerra o contexto local anterior.
+
+O Backend vincula a prova a um caso aprovado, ao titular original, ao canal cadastrado exclusivo e à versão da identidade. Provas vencidas, substituídas, consumidas ou de outra finalidade são recusadas. Após entrar com a própria senha, o titular pode vincular Google pelo fluxo normal de reautenticação.

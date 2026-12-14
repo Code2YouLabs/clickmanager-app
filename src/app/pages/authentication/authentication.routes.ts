@@ -27,6 +27,12 @@ export const AuthenticationRoutes: Routes = [
         path: 'resetar-senha',
         component: AppBoxedResetPasswordComponent,
       },
+      {
+        path: 'regularizar-identidade',
+        canMatch: [() => environment.identidadeErpIsolada],
+        component: AppBoxedResetPasswordComponent,
+        data: { regularizacaoAssistida: true },
+      },
       ...(['confirmar-email', 'confirmar-troca-email'] as const).map(path => ({
         path,
         canMatch: [() => environment.identidadeErpIsolada],

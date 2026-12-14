@@ -408,11 +408,20 @@ export class AuthService {
   }
 
   resetarSenha(token: string, novaSenha: string): Observable<void> {
-    return this.modoIsolado ? this.sessaoErp.exclusivo(() =>
-      this.authApi.comandoErp<void>('/auth/v2/resetar-senha', { prova: token, senha: novaSenha }).pipe(tap(() => {
-        this.sessaoErp.mudarIdentidade();
-        this.encerrarLocalmente();
-      }))) : this.authApi.resetarSenha(token, novaSenha);
+    return this.modoIsolado ? this.concluirComNovaSenha('/auth/v2/resetar-senha', token, novaSenha)
+      : this.authApi.resetarSenha(token, novaSenha);
+  }
+
+  concluirRegularizacao(prova: string, senha: string): Observable<void> {
+    return this.concluirComNovaSenha('/auth/v2/concluir-regularizacao', prova, senha);
+  }
+
+  private concluirComNovaSenha(rota: '/auth/v2/resetar-senha' | '/auth/v2/concluir-regularizacao',
+      prova: string, senha: string): Observable<void> {
+    return this.sessaoErp.exclusivo(() => this.authApi.comandoErp<void>(rota, { prova, senha }).pipe(tap(() => {
+      this.sessaoErp.mudarIdentidade();
+      this.encerrarLocalmente();
+    })));
   }
 
   verificarSeTemUsuarios(): Observable<boolean> {
