@@ -1270,7 +1270,7 @@ export class ComercialEditorComponent implements OnInit, OnDestroy {
     this.salvando = true;
     action.pipe(finalize(() => this.salvando = false)).subscribe({
       next: (response) => this.navegarAposCriacao(destino, response),
-      error: (error) => this.toastr.error(this.errorMessage(error, 'Não foi possível salvar.')),
+      error: (error) => this.notificarErroMutacao(error, 'Não foi possível salvar.'),
     });
   }
 
@@ -1289,7 +1289,7 @@ export class ComercialEditorComponent implements OnInit, OnDestroy {
     this.salvando = true;
     action.pipe(finalize(() => this.salvando = false)).subscribe({
       next: (response) => this.navegarAposCriacao(destino, response),
-      error: (error) => this.toastr.error(this.errorMessage(error, 'Não foi possível converter o rascunho.')),
+      error: (error) => this.notificarErroMutacao(error, 'Não foi possível converter o rascunho.'),
     });
   }
 
@@ -1426,7 +1426,7 @@ export class ComercialEditorComponent implements OnInit, OnDestroy {
         this.pagamentoForm.reset();
         this.carregarFinanceiroPedido(this.pedidoId!);
       },
-      error: (error) => this.toastr.error(this.errorMessage(error, 'Não foi possível adicionar o pagamento.')),
+      error: (error) => this.notificarErroMutacao(error, 'Não foi possível adicionar o pagamento.'),
     });
   }
 
@@ -1724,7 +1724,7 @@ export class ComercialEditorComponent implements OnInit, OnDestroy {
           this.toastr.success('Pedido criado a partir do orçamento.');
           this.router.navigate(['/page/grafica/comercial/pedidos', pedido.pedidoId]);
         },
-        error: (error) => this.toastr.error(this.errorMessage(error, 'Não foi possível aprovar o orçamento.')),
+        error: (error) => this.notificarErroMutacao(error, 'Não foi possível aprovar o orçamento.'),
       });
   }
 
@@ -1931,6 +1931,11 @@ export class ComercialEditorComponent implements OnInit, OnDestroy {
       return valor;
     }
     return 'CATALOGO';
+  }
+
+  private notificarErroMutacao(erro: unknown, fallback: string): void {
+    if (erro && typeof erro === 'object' && 'avisoResultadoIndeterminado' in erro && erro.avisoResultadoIndeterminado) return;
+    this.toastr.error(this.errorMessage(erro, fallback));
   }
 
   private errorMessage(error: any, fallback: string): string {

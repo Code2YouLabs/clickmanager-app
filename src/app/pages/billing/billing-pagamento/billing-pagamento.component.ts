@@ -374,7 +374,9 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
           this.cotacao = null;
           this.verificarPlanos();
         }
-        this.toastr.error(erro?.error?.message || 'O aceite ainda não pôde ser verificado. Use a mesma oferta para tentar novamente.');
+        if (!erro?.avisoResultadoIndeterminado) {
+          this.toastr.error(erro?.error?.message || 'O aceite ainda não pôde ser verificado. Use a mesma oferta para tentar novamente.');
+        }
       },
     });
   }

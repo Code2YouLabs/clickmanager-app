@@ -35,7 +35,7 @@ describe('AuthInterceptor em modo ERP isolado', () => {
   it('envia uma só vez quando a resposta da mutação se perde', async () => {
     enviar.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));
     await expectAsync(firstValueFrom(interceptor.intercept(requisicao, { handle: enviar } as HttpHandler)))
-      .toBeRejectedWith(jasmine.objectContaining({ status: 0, userMessage: jasmine.stringMatching(/consulte/i) }));
+      .toBeRejectedWith(jasmine.objectContaining({ status: 0, avisoResultadoIndeterminado: true, userMessage: jasmine.stringMatching(/consulte/i) }));
     expect(enviar).toHaveBeenCalledTimes(1);
     expect(renovar).not.toHaveBeenCalled();
     expect(aviso).toHaveBeenCalledTimes(1);

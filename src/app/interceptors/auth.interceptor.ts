@@ -81,7 +81,7 @@ export class AuthInterceptor implements HttpInterceptor {
         if (leitura || ![0, 502, 503, 504].includes(erro.status)) return throwError(() => erro);
         const message = 'O resultado da operação não foi confirmado. Consulte o estado antes de tentar novamente.';
         this.toastrService.warning(message);
-        return throwError(() => ({ ...erro, userMessage: message, error: { message } }));
+        return throwError(() => ({ ...erro, avisoResultadoIndeterminado: true, userMessage: message, error: { message } }));
       }),
     );
 
