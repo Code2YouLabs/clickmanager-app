@@ -334,7 +334,7 @@
     .onboarding-shell__brand { display: none; }
     .onboarding-shell__steps { width: 100%; max-width: none; }
     .onboarding-shell__steps > small { display: none; }
-    .onboarding-shell__steps ol { margin: 0; gap: 8px; justify-content: space-between; }
+    .onboarding-shell__steps ol { margin: 0; gap: clamp(4px, calc(10vw - 32px), 8px); justify-content: space-between; }
     .onboarding-shell__steps li { flex: 0 1 auto; flex-direction: row; gap: 4px; font-size: 12px; line-height: 18px; text-align: left; white-space: nowrap; }
     .onboarding-shell__step-marker { width: 20px; height: 20px; }
     .onboarding-shell__content { flex: 1 1 0; min-height: 0; gap: 8px; padding-bottom: 0; overflow-y: auto; scrollbar-gutter: stable; overscroll-behavior-y: contain; }
