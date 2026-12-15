@@ -43,7 +43,7 @@ describe('Usuários — listagem mobile', () => {
   afterEach(async () => { TestBed.inject(MatDialog).closeAll(); await fixture.whenStable(); fixture.destroy(); TestBed.inject(OverlayContainer).ngOnDestroy(); });
   it('usa cards com foto, status e perfil, menu contextual e FAB autorizado', async () => {
     await settle(); expect(root().querySelector('table')).toBeNull(); expect(root().querySelector('.usuario-mobile-item')!.textContent).toContain('Operador'); expect(root().textContent).toContain(usuario.username);
-    expect(root().querySelector('.card-header')!.textContent).toContain('Filtros'); expect(root().querySelector('.card-header')!.textContent).not.toContain('Novo Usuário');
+    expect(root().querySelector('.list-mobile-toolbar__filter-button')?.getAttribute('aria-label')).toMatch(/^Filtros/); expect(root().querySelector('.card-header')!.textContent).not.toContain('Novo Usuário');
     root().querySelector<HTMLButtonElement>('app-mobile-fab-action button')!.click(); expect(navigate).toHaveBeenCalledWith(['/page/usuarios/novo']);
     const image = root().querySelector<HTMLImageElement>('.usuario-mobile-item img')!; image.dispatchEvent(new Event('error')); expect(image.src).toContain('user-1.jpg');
     await menu(); action('Editar usuário').click(); await settle(); expect(navigate).toHaveBeenCalledWith(['/page/usuarios/editar', 7]);

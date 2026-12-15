@@ -46,7 +46,7 @@ describe('Categorias gráficas — fundação mobile', () => {
   afterEach(async () => { TestBed.inject(MatDialog).closeAll(); await fixture.whenStable(); fixture.destroy(); TestBed.inject(OverlayContainer).ngOnDestroy(); });
   it('reutiliza cards, filtro de ordenação e FAB sem ação grande ou botão Voltar no topo', async () => {
     await settle(); expect(table().useMobileItems).toBeTrue(); expect(root().querySelector('table')).toBeNull();
-    expect(root().querySelector('.card-header')!.textContent).toContain('Filtros'); expect(root().querySelector('.card-header')!.textContent).not.toContain('Nova categoria');
+    expect(root().querySelector('.list-mobile-toolbar__filter-button')?.getAttribute('aria-label')).toMatch(/^Filtros/); expect(root().querySelector('.card-header')!.textContent).not.toContain('Nova categoria');
     expect(root().querySelector('.card-header')!.textContent).not.toContain('Voltar'); expect(root().querySelector('.data-table-mobile-sort')).toBeNull();
     const card = root().querySelector('.categoria-mobile-item')!; expect(card.textContent).toContain('Adesivos'); expect(card.textContent).toContain('Comunicação visual'); expect(card.textContent).toContain('Materiais adesivos');
     expect(card.querySelectorAll('button').length).toBe(1); root().querySelector<HTMLButtonElement>('app-mobile-fab-action button')!.click();
