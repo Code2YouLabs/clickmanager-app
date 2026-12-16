@@ -1,17 +1,6 @@
-name: Build and publish ClickManager app Docker image
+name: Build historical clickmanager-perfis-permissoes image
 
 on:
-  push:
-    branches:
-      - main
-    paths:
-      - "src/**"
-      - "angular.json"
-      - "package.json"
-      - "package-lock.json"
-      - "Dockerfile"
-      - "nginx.conf"
-
   workflow_dispatch:
 
 permissions:
@@ -34,9 +23,8 @@ jobs:
       - name: Install dependencies
         run: npm ci
 
-      - name: Run tests (opcional)
-        run: npm test -- --watch=false
-        continue-on-error: true
+      - name: Run tests
+        run: npm test -- --watch=false --browsers=ChromeHeadless
 
       - name: Build Angular app
         run: npm run build -- --configuration production
@@ -49,8 +37,15 @@ jobs:
           password: ${{ secrets.GITHUB_TOKEN }}
 
       - name: Build and push Docker image
+        id: image
         uses: docker/build-push-action@v6
         with:
           context: .
           push: true
-          tags: ghcr.io/code2youlabs/clickmanager-app:latest
+          tags: ghcr.io/code2youlabs/clickmanager-perfis-permissoes:sha-${{ github.sha }}
+          labels: |
+            org.opencontainers.image.source=${{ github.server_url }}/${{ github.repository }}
+            org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: Record artifact digest
+        run: echo 'ghcr.io/code2youlabs/clickmanager-perfis-permissoes@${{ steps.image.outputs.digest }}' >> "$GITHUB_STEP_SUMMARY"
