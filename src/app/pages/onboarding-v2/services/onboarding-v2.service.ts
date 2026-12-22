@@ -9,8 +9,6 @@ import {
   OfertaExperimentacaoPublica,
   OnboardingV2CompanyPayload,
   OnboardingV2ProductsPayload,
-  OnboardingV2RegisterRequest,
-  OnboardingV2RegisterResponse,
   OnboardingV2Summary,
   ProdutoTemplate,
 } from '../models/onboarding-v2.models';
@@ -21,14 +19,6 @@ export class OnboardingV2Service {
   private readonly onboardingEndpoint = 'api/onboarding';
 
   constructor(private readonly api: ApiService) {}
-
-  registerEmpresa(payload: OnboardingV2RegisterRequest): Observable<OnboardingV2RegisterResponse> {
-    return this.api.post<OnboardingV2RegisterResponse>(`${this.endpoint}/register-empresa`, payload);
-  }
-
-  registerEmpresaGoogle(payload: { credential?: string; accessToken?: string; revisaoOferta?: number }): Observable<OnboardingV2RegisterResponse> {
-    return this.api.post<OnboardingV2RegisterResponse>(`${this.endpoint}/google`, payload);
-  }
 
   ofertaExperimentacao(): Observable<OfertaExperimentacaoPublica> {
     return this.api.get<OfertaExperimentacaoPublica>('api/public/billing/experimentacao', undefined,

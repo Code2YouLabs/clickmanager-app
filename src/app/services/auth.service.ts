@@ -1,6 +1,5 @@
 import { Injectable } from '@angular/core';
 import { HttpErrorResponse } from '@angular/common/http';
-import { environment } from '../../environments/environment';
 import { Router } from '@angular/router';
 import { catchError, finalize, map, shareReplay, switchMap, takeUntil, tap } from 'rxjs/operators';
 import { Observable, BehaviorSubject, Subject, defer, fromEvent, merge, of, throwError, TimeoutError } from 'rxjs';
@@ -19,8 +18,6 @@ import { resolveTipoEmpresa, TipoEmpresa } from '../models/empresa/tipo-empresa.
 
 @Injectable({ providedIn: 'root' })
 export class AuthService {
-  private get sessaoErp(): AuthSessaoErp { return this.coordenadorErp!; }
-  readonly modoIsolado = environment.identidadeErpIsolada;
   private epoca?: string;
   private ultimoRefresh = 0;
   private refreshAtual?: Observable<AuthTokens>;
@@ -38,49 +35,31 @@ export class AuthService {
     private tokenStorage: AuthTokenStorageService,
     private router: Router,
     private toastr: ToastrService,
-    private readonly coordenadorErp?: AuthSessaoErp,
+    private readonly sessaoErp: AuthSessaoErp,
     private readonly estadoComercial?: BillingStateService,
   ) {
-    this.initJwt();
-    if (this.modoIsolado) {
-      this.estadoComercial?.clear();
-      this.sessaoErp.iniciar();
-      this.sessaoErp.mudou.subscribe(() => {
-        if (this.epoca === undefined || this.epoca === this.sessaoErp.atual().epoca) return;
-        this.encerrarLocalmente();
-        void this.router.navigateByUrl('/authentication/login');
+    this.estadoComercial?.clear();
+    this.sessaoErp.iniciar();
+    this.sessaoErp.mudou.subscribe(() => {
+      if (this.epoca === undefined || this.epoca === this.sessaoErp.atual().epoca) return;
+      this.encerrarLocalmente();
+      void this.router.navigateByUrl('/authentication/login');
+    });
+    merge(fromEvent<PointerEvent>(document, 'pointerdown'), fromEvent<KeyboardEvent>(document, 'keydown'))
+      .subscribe(evento => {
+        if (evento.isTrusted && document.visibilityState === 'visible' && this.getToken()
+            && Date.now() - this.ultimoRefresh >= 5 * 60_000 && !this.sessaoErp.atual().renovacaoIncerta) {
+          this.refreshToken(true).subscribe({ error: () => undefined });
+        }
       });
-      merge(fromEvent<PointerEvent>(document, 'pointerdown'), fromEvent<KeyboardEvent>(document, 'keydown'))
-        .subscribe(evento => {
-          if (evento.isTrusted && document.visibilityState === 'visible' && this.getToken()
-              && Date.now() - this.ultimoRefresh >= 5 * 60_000 && !this.sessaoErp.atual().renovacaoIncerta) {
-            this.refreshToken(true).subscribe({ error: () => undefined });
-          }
-        });
-    }
   }
 
   login(username: string, password: string, lembrar = false): Observable<Usuario> {
-    if (this.modoIsolado) return this.entrarErp(() => this.authApi.loginErp(username, password, lembrar));
-    lembrar ? this.tokenStorage.usarLocalStorage() : this.tokenStorage.usarSessionStorage();
-  
-    return this.authApi.login(username, password).pipe(
-      tap(tokens => this.persistirTokens(tokens)),
-      switchMap(() => this.carregarUsuarioCompleto())
-    );
+    return this.entrarErp(() => this.authApi.loginErp(username, password, lembrar));
   }
 
-  loginGoogle(payload: { credential?: string; accessToken?: string; nonce?: string }, lembrar = false): Observable<Usuario> {
-    if (this.modoIsolado) {
-      if (!payload.credential || !payload.nonce || payload.accessToken) return throwError(() => new Error('Prova Google ausente.'));
-      return this.entrarErp(() => this.authApi.googleErp(payload.credential!, payload.nonce!, lembrar));
-    }
-    lembrar ? this.tokenStorage.usarLocalStorage() : this.tokenStorage.usarSessionStorage();
-
-    return this.authApi.loginGoogle(payload).pipe(
-      tap(tokens => this.persistirTokens(tokens)),
-      switchMap(() => this.carregarUsuarioCompleto())
-    );
+  loginGoogle(prova: { credential: string; nonce: string }, lembrar = false): Observable<Usuario> {
+    return this.entrarErp(() => this.authApi.googleErp(prova.credential, prova.nonce, lembrar));
   }
 
   cadastrarErp(cadastro: object, google?: { credential: string; nonce: string }): Observable<Usuario> {
@@ -139,35 +118,6 @@ export class AuthService {
     }).pipe(switchMap(() => this.carregarUsuarioCompleto()));
   }
 
-  autenticarComTokens(tokens: AuthTokens, lembrar = false): Observable<Usuario> {
-    if (this.modoIsolado) return throwError(() => new Error('O modo isolado exige autenticação no ERP v2.'));
-    lembrar ? this.tokenStorage.usarLocalStorage() : this.tokenStorage.usarSessionStorage();
-
-    return new Observable<Usuario>(observer => {
-      try {
-        this.persistirTokens(tokens);
-      } catch (error) {
-        observer.error(error);
-        return;
-      }
-
-      this.carregarUsuarioCompleto().subscribe({
-        next: usuario => {
-          observer.next(usuario);
-          observer.complete();
-        },
-        error: err => observer.error(err),
-      });
-    });
-  }
-
-  private initJwt(): void {
-    const token = this.tokenStorage.getToken();
-    if (!token) return;
-
-    this.jwtPayload = decodeToken(token);
-  }
-
   public carregarUsuarioCompleto(): Observable<Usuario> {
     return this.usuarioService.buscarAtual().pipe(
       takeUntil(this.invalidouIdentidade),
@@ -200,37 +150,20 @@ export class AuthService {
   }
 
   logout(): void {
-    if (this.modoIsolado) {
-      const epoca = this.epoca;
-      this.sessaoErp.exclusivo(() => {
-        this.exigirEpoca(epoca);
-        return this.authApi.logoutErp().pipe(tap(() => {
-          this.sessaoErp.mudarIdentidade();
-          this.encerrarLocalmente();
-        }), catchError(erro => {
-          if (this.resultadoIncerto(erro)) this.sessaoErp.marcarRenovacaoIncerta();
-          return throwError(() => erro);
-        }));
-      }).subscribe({
-        next: () => { void this.router.navigateByUrl('/authentication/login'); },
-        error: () => this.toastr.error('Não foi possível confirmar o encerramento da sessão. Tente novamente.'),
-      });
-      return;
-    }
-    const hadSession = Boolean(
-      this.tokenStorage.getAccessToken() ||
-      this.tokenStorage.getRefreshToken() ||
-      this.usuarioSubject.value
-    );
-
-    this.tokenStorage.limparTokens();
-    this.jwtPayload = null;
-    this.usuarioSubject.next(null);
-    this.permissionsService.flushPermissions();
-    if (hadSession) {
-      this.toastr.info('Você saiu do sistema.');
-    }
-    setTimeout(() => this.router.navigateByUrl('/authentication/login'), 200);
+    const epoca = this.epoca;
+    this.sessaoErp.exclusivo(() => {
+      this.exigirEpoca(epoca);
+      return this.authApi.logoutErp().pipe(tap(() => {
+        this.sessaoErp.mudarIdentidade();
+        this.encerrarLocalmente();
+      }), catchError(erro => {
+        if (this.resultadoIncerto(erro)) this.sessaoErp.marcarRenovacaoIncerta();
+        return throwError(() => erro);
+      }));
+    }).subscribe({
+      next: () => { void this.router.navigateByUrl('/authentication/login'); },
+      error: () => this.toastr.error('Não foi possível confirmar o encerramento da sessão. Tente novamente.'),
+    });
   }
 
   clearSession(): void {
@@ -240,7 +173,7 @@ export class AuthService {
   private encerrarLocalmente(): void {
     this.epoca = undefined;
     this.invalidou.next();
-    if (this.modoIsolado) this.limparEstadoDaIdentidadeAnterior();
+    this.limparEstadoDaIdentidadeAnterior();
     this.tokenStorage.limparTokens();
     this.jwtPayload = null;
     this.usuarioSubject.next(null);
@@ -270,21 +203,7 @@ export class AuthService {
   }
 
   isAuthenticated(): boolean {
-    const accessToken = this.tokenStorage.getToken();
-    if (!accessToken) {
-      return false;
-    }
-
-    if (!this.isAccessTokenExpired(accessToken)) {
-      return true;
-    }
-
-    if (this.modoIsolado || this.hasValidRefreshToken()) {
-      return true;
-    }
-
-    this.clearSession();
-    return false;
+    return this.getToken() !== null;
   }
 
   getUsuario(): Usuario {
@@ -386,30 +305,20 @@ export class AuthService {
   }
 
   getJwtId(): number | null {
-    return this.modoIsolado ? Number(this.jwtPayload?.sub) || null : this.jwtPayload?.id || null;
+    return Number(this.jwtPayload?.sub) || null;
   }
 
   getToken(): string | null {
-    if (this.modoIsolado && this.epoca !== this.sessaoErp.atual().epoca) return null;
+    if (this.epoca !== this.sessaoErp.atual().epoca) return null;
     return this.tokenStorage.getAccessToken();
   }
 
-  getRefreshToken(): string | null {
-    return this.tokenStorage.getRefreshToken();
-  }
-
-  register(username: string, senha: string, nome: string): Observable<any> {
-    return this.authApi.register(username, senha, nome);
-  }
-
   recuperarSenha(email: string): Observable<void> {
-    return this.modoIsolado ? this.sessaoErp.exclusivo(() => this.authApi.comandoErp<void>('/auth/v2/recuperar-senha', { email }))
-      : this.authApi.recuperarSenha(email);
+    return this.sessaoErp.exclusivo(() => this.authApi.comandoErp<void>('/auth/v2/recuperar-senha', { email }));
   }
 
   resetarSenha(token: string, novaSenha: string): Observable<void> {
-    return this.modoIsolado ? this.concluirComNovaSenha('/auth/v2/resetar-senha', token, novaSenha)
-      : this.authApi.resetarSenha(token, novaSenha);
+    return this.concluirComNovaSenha('/auth/v2/resetar-senha', token, novaSenha);
   }
 
   concluirRegularizacao(prova: string, senha: string): Observable<void> {
@@ -429,13 +338,7 @@ export class AuthService {
   }
 
   refreshToken(interativa = false, anterior?: string): Observable<AuthTokens> {
-    if (this.modoIsolado) return this.renovarErp(interativa, anterior);
-    const refreshToken = this.tokenStorage.getRefreshToken();
-    if (!refreshToken) {
-      return throwError(() => new Error('Refresh token ausente'));
-    }
-
-    return this.authApi.refreshToken(refreshToken).pipe(tap(tokens => this.persistirTokens(tokens)));
+    return this.renovarErp(interativa, anterior);
   }
 
   private renovarErp(interativa: boolean, anterior?: string): Observable<AuthTokens> {
@@ -488,7 +391,8 @@ export class AuthService {
 
   private persistirAcessoErp(acesso: AcessoErp): AuthTokens {
     const tokens = { accessToken: acesso.accessToken, refreshToken: '', tokenType: acesso.tokenType };
-    this.persistirTokens(tokens);
+    this.tokenStorage.atualizarAccessToken(acesso.accessToken);
+    this.jwtPayload = decodeToken(acesso.accessToken);
     this.ultimoRefresh = Date.now();
     return tokens;
   }
@@ -504,27 +408,6 @@ export class AuthService {
     } catch {
       return true;
     }
-  }
-
-  hasValidRefreshToken(): boolean {
-    const refreshToken = this.getRefreshToken();
-    if (!refreshToken) return false;
-
-    try {
-      const payload = decodeToken(refreshToken);
-      if (!payload?.exp) return true;
-
-      const now = Math.floor(Date.now() / 1000);
-      return payload.exp > now;
-    } catch {
-      // Se o refresh token não for JWT, considere-o válido e deixe o backend decidir.
-      return true;
-    }
-  }
-
-  private persistirTokens(tokens: AuthTokens): void {
-    this.tokenStorage.salvarTokens(tokens.accessToken, tokens.refreshToken);
-    this.jwtPayload = decodeToken(tokens.accessToken);
   }
 
   private temPermissaoDisponivel(permissao: string, usuario?: Usuario | null): boolean {

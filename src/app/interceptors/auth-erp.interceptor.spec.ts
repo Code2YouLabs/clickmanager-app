@@ -2,13 +2,10 @@ import { HttpErrorResponse, HttpHandler, HttpRequest, HttpResponse } from '@angu
 import { firstValueFrom, of, Subject, throwError } from 'rxjs';
 import { AuthInterceptor } from './auth.interceptor';
 import { AuthService } from '../services/auth.service';
-import { AuthTokenStorageService } from '../services/auth-token-storage.service';
 import { ToastrService } from 'ngx-toastr';
-import { environment } from '../../environments/environment';
 
 describe('AuthInterceptor em modo ERP isolado', () => {
   const requisicao = new HttpRequest('POST', '/api/pedidos', {});
-  let original: boolean;
   let interceptor: AuthInterceptor;
   let renovar: jasmine.Spy;
   let enviar: jasmine.Spy;
@@ -17,20 +14,17 @@ describe('AuthInterceptor em modo ERP isolado', () => {
   let invalidou: Subject<void>;
 
   beforeEach(() => {
-    original = environment.identidadeErpIsolada;
-    environment.identidadeErpIsolada = true;
     renovar = jasmine.createSpy().and.returnValue(of({ accessToken: 'novo' }));
     expirado = jasmine.createSpy().and.returnValue(false);
     aviso = jasmine.createSpy();
     enviar = jasmine.createSpy();
     invalidou = new Subject<void>();
-    interceptor = new AuthInterceptor({} as AuthTokenStorageService,
+    interceptor = new AuthInterceptor(
       { warning: aviso } as unknown as ToastrService,
       { getToken: () => 'anterior', refreshToken: renovar, isAccessTokenExpired: expirado,
         invalidouIdentidade: invalidou.asObservable() } as unknown as AuthService);
   });
 
-  afterEach(() => { environment.identidadeErpIsolada = original; });
 
   it('envia uma só vez quando a resposta da mutação se perde', async () => {
     enviar.and.returnValue(throwError(() => new HttpErrorResponse({ status: 0 })));

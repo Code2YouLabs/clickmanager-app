@@ -33,7 +33,7 @@ export class AppBoxedResetPasswordComponent implements OnInit {
   enviando = false;
 
   form = new FormGroup({
-    novaSenha: new FormControl('', [Validators.required, Validators.minLength(6)])
+    novaSenha: new FormControl('', [Validators.required, Validators.minLength(12)])
   });
 
   constructor(
@@ -45,24 +45,12 @@ export class AppBoxedResetPasswordComponent implements OnInit {
 
   ngOnInit(): void {
     this.regularizacao = this.route.snapshot.data['regularizacaoAssistida'] === true;
-    if (this.authService.modoIsolado) {
-      this.form.controls.novaSenha.setValidators([Validators.required, Validators.minLength(12)]);
-      this.form.controls.novaSenha.updateValueAndValidity();
-      this.token = new URLSearchParams(this.route.snapshot.fragment ?? '').get('prova') ?? '';
-      if (this.route.snapshot.fragment) history.replaceState(history.state, '', window.location.pathname);
-      if (!this.token) {
-        this.toastr.error(this.regularizacao ? 'O link de regularização está incompleto.' : 'Não foi encontrada uma prova de recuperação.');
-        void this.router.navigate(['/authentication/login'], { replaceUrl: true });
-      }
-      return;
+    this.token = new URLSearchParams(this.route.snapshot.fragment ?? '').get('prova') ?? '';
+    if (this.route.snapshot.fragment) history.replaceState(history.state, '', window.location.pathname);
+    if (!this.token) {
+      this.toastr.error(this.regularizacao ? 'O link de regularização está incompleto.' : 'Não foi encontrada uma prova de recuperação.');
+      void this.router.navigate(['/authentication/login'], { replaceUrl: true });
     }
-    this.route.queryParams.subscribe(params => {
-      this.token = params['token'];
-      if (!this.token) {
-        this.toastr.error('Token de redefinição de senha não encontrado na URL.');
-        this.router.navigate(['/authentication/login']);
-      }
-    });
   }
 
   get f() {

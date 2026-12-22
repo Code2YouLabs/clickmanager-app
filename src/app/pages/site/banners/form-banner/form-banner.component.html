@@ -11,7 +11,7 @@
   [footerActions]="isMobile ? [] : footerActions"
   [saving]="salvando"
   [savingText]="isEditMode ? 'Atualizando...' : 'Salvando...'"
-  [actionsDisabled]="carregando">
+  [actionsDisabled]="carregando || !!falhaCarregamento || acessoRestrito">
   @if (isMobile) {
     <a page-mobile-header-actions mat-button [routerLink]="['/page/site/banners']" [disabled]="salvando"><mat-icon>arrow_back</mat-icon>Voltar</a>
   }
@@ -21,6 +21,13 @@
     <mat-spinner diameter="32"></mat-spinner>
     <span>Carregando banner...</span>
   </div>
+  } @else if (acessoRestrito) {
+    <div class="site-banner-form-state" role="status">Você não possui permissão para visualizar este banner.</div>
+  } @else if (falhaCarregamento) {
+    <div class="site-banner-form-state" role="alert">
+      <span>{{ falhaCarregamento }}</span>
+      <button type="button" mat-stroked-button (click)="tentarNovamente()">Tentar novamente</button>
+    </div>
   } @else {
   <form id="site-banner-form" [formGroup]="form" (ngSubmit)="onSubmit()">
     <div class="site-banner-form-layout">

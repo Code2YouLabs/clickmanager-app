@@ -27,7 +27,7 @@ describe('DepositoImagemService', () => {
       principal: true,
     }).subscribe();
 
-    const req = http.expectOne('http://localhost:8080/api/deposito/imagens/upload');
+    const req = http.expectOne('/api/deposito/imagens/upload');
     expect(req.request.method).toBe('POST');
     const body = req.request.body as FormData;
     expect(body.has('empresaSlug')).toBeFalse();
@@ -47,7 +47,7 @@ describe('DepositoImagemService', () => {
       principal: false,
     }).subscribe();
 
-    const req = http.expectOne('http://localhost:8080/api/grafica/produtos/imagens/upload');
+    const req = http.expectOne('/api/grafica/produtos/imagens/upload');
     expect(req.request.method).toBe('POST');
     const body = req.request.body as FormData;
     expect(body.get('context')).toBe('catalogo-produtos');

@@ -1,6 +1,5 @@
 export const environment = {
   production: true,
-  identidadeErpIsolada: true,
   apiUrl: '',
   publicSiteBaseUrl: '',
   publicBaseDomain: 'clickmanager.com.br',

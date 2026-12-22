@@ -22,7 +22,7 @@ describe('ClickTvService', () => {
     service.listarMidias({ nome: '', tipo: 'VIDEO', page: 1, size: 12 }).subscribe();
 
     const req = http.expectOne((request) =>
-      request.url === 'http://localhost:8080/api/clicktv/midias' &&
+      request.url === '/api/clicktv/midias' &&
       request.params.get('tipo') === 'VIDEO' &&
       request.params.get('page') === '1' &&
       request.params.get('size') === '12'
@@ -38,7 +38,7 @@ describe('ClickTvService', () => {
     service.uploadMidia(arquivo, 'Oferta', 8).subscribe((event) => eventos.push(event.type));
 
     const req = http.expectOne((request) =>
-      request.url === 'http://localhost:8080/api/clicktv/midias' &&
+      request.url === '/api/clicktv/midias' &&
       request.params.get('nome') === 'Oferta' &&
       request.params.get('duracaoImagem') === '8'
     );
@@ -53,13 +53,13 @@ describe('ClickTvService', () => {
 
   it('usa os contratos administrativos de playlist', () => {
     service.reordenarItens(7, [3, 1, 2]).subscribe();
-    const reorder = http.expectOne('http://localhost:8080/api/clicktv/playlists/7/ordenacao');
+    const reorder = http.expectOne('/api/clicktv/playlists/7/ordenacao');
     expect(reorder.request.method).toBe('PUT');
     expect(reorder.request.body).toEqual({ itemIds: [3, 1, 2] });
     reorder.flush({ id: 7, itens: [] });
 
     service.duplicarPlaylist(7, 'Cópia').subscribe();
-    const duplicate = http.expectOne('http://localhost:8080/api/clicktv/playlists/7/duplicar');
+    const duplicate = http.expectOne('/api/clicktv/playlists/7/duplicar');
     expect(duplicate.request.method).toBe('POST');
     expect(duplicate.request.body).toEqual({ nome: 'Cópia' });
     duplicate.flush({ id: 8, itens: [] });
@@ -73,7 +73,7 @@ describe('ClickTvService', () => {
       orientacao: 'HORIZONTAL',
     }).subscribe();
 
-    const req = http.expectOne('http://localhost:8080/api/clicktv/telas/vincular');
+    const req = http.expectOne('/api/clicktv/telas/vincular');
     expect(req.request.method).toBe('POST');
     expect(req.request.body).toEqual({
       codigo: '482913',
@@ -87,13 +87,13 @@ describe('ClickTvService', () => {
 
   it('altera playlist padrão e desvincula a tela pelos endpoints corretos', () => {
     service.alterarPlaylistPadrao(4, 9).subscribe();
-    const playlist = http.expectOne('http://localhost:8080/api/clicktv/telas/4/playlist-padrao');
+    const playlist = http.expectOne('/api/clicktv/telas/4/playlist-padrao');
     expect(playlist.request.method).toBe('PATCH');
     expect(playlist.request.body).toEqual({ playlistId: 9 });
     playlist.flush({ id: 4 });
 
     service.desvincularTela(4).subscribe();
-    const unlink = http.expectOne('http://localhost:8080/api/clicktv/telas/4/desvincular');
+    const unlink = http.expectOne('/api/clicktv/telas/4/desvincular');
     expect(unlink.request.method).toBe('POST');
     unlink.flush({ id: 4 });
   });

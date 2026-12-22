@@ -36,7 +36,7 @@ A seção final registra o consumo Angular implementado no Recorte 1.3.1.2. Em h
 
 ## Integração implementada · Recorte 1.3.1.2
 
-O App seleciona o modo isolado somente quando o HTML contém a meta `clickmanager-identidade-erp=isolada`. O mesmo proxy HTTPS atende todas as rotas da API. O Frontend inicia a rota protegida após bootstrap da sessão e leitura do perfil. O fluxo com Google usa o Client ID OIDC de homologação e nonce. As rotas laterais que antes eram formulários demonstrativos reutilizam o login, cadastro e recuperação reais no modo isolado.
+O App usa Identidade ERP persistida em todos os ambientes. A SPA acessa a API na mesma origem por `/api/**` e `/auth/**`. Em desenvolvimento, `ng serve` usa `https://localhost:4200` e `proxy.dev.json`. Use um certificado local confiável e configure a origem exata no Backend. O cliente Google e o nonce continuam configurados pelo contrato OIDC. As rotas laterais reutilizam login, cadastro e recuperação oficiais.
 
 O Web Lock abrange CSRF e cada mutação do ciclo de sessão. O armazenamento compartilhado contém a época e uma marca de renovação incerta. O bearer e as provas permanecem em memória. BroadcastChannel e o evento de armazenamento invalidam o contexto anterior entre abas. O estado de renovação é marcado antes do envio. Após perda de resposta ou fechamento durante refresh, o App pede login explícito antes de uma nova geração. Interações reais podem renovar com `interativa: true` após intervalo de cinco minutos. Rede, polling e restauração são silenciosos. O interceptor só reenvia automaticamente leituras quando a renovação de 401 funciona.
 

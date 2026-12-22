@@ -9,11 +9,9 @@ import { InputEmailComponent } from 'src/app/components/inputs/input-email/input
 import { InputTelefoneComponent } from 'src/app/components/inputs/input-telefone/input-telefone.component';
 import { InputTextoRestritoComponent } from 'src/app/components/inputs/input-texto/input-texto-restrito.component';
 import { AuthService } from 'src/app/services/auth.service';
-import { AuthTokens } from 'src/app/models/auth-tokens.interface';
 import { resolveTipoEmpresa, TipoEmpresa } from 'src/app/models/empresa/tipo-empresa.enum';
 import {
   OnboardingV2RegisterRequest,
-  OnboardingV2RegisterResponse,
   isOnboardingV2Finished,
   resolveOnboardingV2RouteFromProgress,
 } from '../models/onboarding-v2.models';
@@ -62,7 +60,7 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     responsavelNome: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
     telefone: [''],
-    senha: ['', [Validators.required, Validators.minLength(this.authService.modoIsolado ? 12 : 6)]],
+    senha: ['', [Validators.required, Validators.minLength(12)]],
     confirmarSenha: ['', [Validators.required]],
   });
 
@@ -172,10 +170,7 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     const payload = this.buildPayload();
     this.loading = true;
 
-    const cadastro = this.authService.modoIsolado ? this.authService.cadastrarErp(payload)
-      : this.onboardingV2Service.registerEmpresa(payload).pipe(
-        switchMap(response => this.autenticarAposCadastro(response, payload.usuario.username, payload.usuario.senha)),
-      );
+    const cadastro = this.authService.cadastrarErp(payload);
     cadastro.pipe(
         switchMap(() => this.onboardingV2State.refreshProgress()),
         finalize(() => (this.loading = false))
@@ -224,29 +219,4 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     };
   }
 
-  private toAuthTokens(response: { accessToken: string; refreshToken: string; tokenType?: string | null }): AuthTokens {
-    return {
-      accessToken: response.accessToken,
-      refreshToken: response.refreshToken,
-      tokenType: response.tokenType ?? undefined,
-    };
-  }
-
-  private autenticarAposCadastro(
-    response: OnboardingV2RegisterResponse,
-    username: string,
-    senha: string
-  ) {
-    if (response?.accessToken && response?.refreshToken) {
-      return this.authService.autenticarComTokens(
-        this.toAuthTokens({
-          accessToken: response.accessToken,
-          refreshToken: response.refreshToken,
-          tokenType: response.tokenType,
-        })
-      );
-    }
-
-    return this.authService.login(username, senha);
-  }
 }

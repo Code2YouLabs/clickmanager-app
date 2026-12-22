@@ -21,7 +21,7 @@ describe('StorageService', () => {
     service.listarArquivos({ page: 1, size: 10, status: 'ATIVO', contexto: 'SITE' }).subscribe();
 
     const req = http.expectOne((request) =>
-      request.url === 'http://localhost:8080/api/storage/arquivos' &&
+      request.url === '/api/storage/arquivos' &&
       request.params.get('page') === '1' &&
       request.params.get('size') === '10' &&
       request.params.get('status') === 'ATIVO' &&
@@ -35,7 +35,7 @@ describe('StorageService', () => {
     service.buscarUrl(10, 'CARD').subscribe();
 
     const req = http.expectOne((request) =>
-      request.url === 'http://localhost:8080/api/storage/arquivos/10/url' &&
+      request.url === '/api/storage/arquivos/10/url' &&
       request.params.get('variante') === 'CARD'
     );
     expect(req.request.method).toBe('GET');
@@ -44,22 +44,22 @@ describe('StorageService', () => {
 
   it('uses arquivoId for trash, restore, definitive delete and reconciliation', () => {
     service.moverParaLixeira(10).subscribe();
-    const trashReq = http.expectOne('http://localhost:8080/api/storage/arquivos/10/lixeira');
+    const trashReq = http.expectOne('/api/storage/arquivos/10/lixeira');
     expect(trashReq.request.method).toBe('PATCH');
     trashReq.flush(null);
 
     service.restaurar(10).subscribe();
-    const restoreReq = http.expectOne('http://localhost:8080/api/storage/arquivos/10/restaurar');
+    const restoreReq = http.expectOne('/api/storage/arquivos/10/restaurar');
     expect(restoreReq.request.method).toBe('POST');
     restoreReq.flush(null);
 
     service.excluirDefinitivo(10).subscribe();
-    const definitiveReq = http.expectOne('http://localhost:8080/api/storage/arquivos/10/definitivo');
+    const definitiveReq = http.expectOne('/api/storage/arquivos/10/definitivo');
     expect(definitiveReq.request.method).toBe('DELETE');
     definitiveReq.flush(null);
 
     service.reconciliar().subscribe();
-    const reconciliationReq = http.expectOne('http://localhost:8080/api/storage/reconciliacao');
+    const reconciliationReq = http.expectOne('/api/storage/reconciliacao');
     expect(reconciliationReq.request.method).toBe('POST');
     reconciliationReq.flush({ verificados: 1 });
   });
@@ -68,7 +68,7 @@ describe('StorageService', () => {
     const file = new File(['v'], 'video.mp4', { type: 'video/mp4' });
     service.uploadVideo({ file, contexto: 'VIDEO', titulo: 'Video' }).subscribe();
 
-    const uploadReq = http.expectOne('http://localhost:8080/api/storage/videos');
+    const uploadReq = http.expectOne('/api/storage/videos');
     expect(uploadReq.request.method).toBe('POST');
     const body = uploadReq.request.body as FormData;
     expect(body.get('contexto')).toBe('VIDEO');
@@ -80,9 +80,9 @@ describe('StorageService', () => {
     service.acompanharVideo(7).subscribe((video) => statuses.push(String(video.status)));
 
     tick(0);
-    http.expectOne('http://localhost:8080/api/storage/videos/7').flush({ arquivoId: 7, status: 'PROCESSANDO' });
+    http.expectOne('/api/storage/videos/7').flush({ arquivoId: 7, status: 'PROCESSANDO' });
     tick(5000);
-    http.expectOne('http://localhost:8080/api/storage/videos/7').flush({ arquivoId: 7, status: 'ATIVO' });
+    http.expectOne('/api/storage/videos/7').flush({ arquivoId: 7, status: 'ATIVO' });
 
     expect(statuses).toEqual(['PROCESSANDO', 'ATIVO']);
   }));
@@ -92,7 +92,7 @@ describe('StorageService', () => {
     service.acompanharVideo(8).subscribe((video) => statuses.push(String(video.status)));
 
     tick(0);
-    http.expectOne('http://localhost:8080/api/storage/videos/8').flush({ arquivoId: 8, status: 'FALHA' });
+    http.expectOne('/api/storage/videos/8').flush({ arquivoId: 8, status: 'FALHA' });
 
     expect(statuses).toEqual(['FALHA']);
   }));

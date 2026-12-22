@@ -1,4 +1,4 @@
-import { of } from 'rxjs';
+import { NEVER, of } from 'rxjs';
 import { AuthService } from './auth.service';
 import { TipoEmpresa } from '../models/empresa/tipo-empresa.enum';
 
@@ -40,7 +40,8 @@ describe('AuthService permissions', () => {
       {} as any,
       tokenStorage as any,
       {} as any,
-      { error: jasmine.createSpy('error') } as any
+      { error: jasmine.createSpy('error') } as any,
+      { iniciar() {}, mudou: NEVER } as any
     );
     service.carregarUsuarioCompleto().subscribe();
     return service;

@@ -25,7 +25,6 @@ describe('AppBoxedLoginComponent — autenticação acessível', () => {
     spyOn(router, 'navigateByUrl').and.resolveTo(true);
     fixture = TestBed.createComponent(AppBoxedLoginComponent);
     component = fixture.componentInstance;
-    spyOn<any>(component, 'carregarGoogleScript').and.returnValue(Promise.resolve());
     render();
     await fixture.whenStable();
   });
@@ -67,13 +66,13 @@ describe('AppBoxedLoginComponent — autenticação acessível', () => {
   it('envia uma vez, preserva Manter conectado e bloqueia ambas as ações durante loading', () => {
     const response = new Subject<any>(); auth.login.and.returnValue(response); valid();
     element<HTMLFormElement>('form').dispatchEvent(new Event('submit', { cancelable: true })); render();
-    component.submit(); component.handleGoogleClick();
+    component.submit();
     expect(auth.login).toHaveBeenCalledOnceWith('marina@teste.com', 'Senha123!', true);
     expect(element<HTMLButtonElement>('.auth-submit-btn').disabled).toBeTrue();
-    expect(element<HTMLButtonElement>('.auth-google-btn').disabled).toBeTrue();
+    expect(fixture.nativeElement.querySelector('app-erp-google-button')).not.toBeNull();
     expect(element<HTMLInputElement>('#login-email').readOnly).toBeTrue();
     expect(element('form').getAttribute('aria-busy')).toBe('true');
-    expect(element('[role="status"]').textContent).toContain('Autenticação em andamento');
+    expect(fixture.nativeElement.textContent).toContain('Autenticação em andamento');
     response.next({ id: 7 }); response.complete(); render();
     expect(router.navigateByUrl).toHaveBeenCalledWith('/page/deposito');
     expect(element<HTMLButtonElement>('.auth-submit-btn').disabled).toBeFalse();
@@ -104,16 +103,16 @@ describe('AppBoxedLoginComponent — autenticação acessível', () => {
 
   it('preserva token Google, sessão lembrada e destino retornado pela autenticação', () => {
     auth.loginGoogle.and.returnValue(of({ id: 7 } as any)); valid();
-    (component as any).handleGoogleTokenResponse({ access_token: 'google-token-de-teste' }); render();
-    expect(auth.loginGoogle).toHaveBeenCalledOnceWith({ accessToken: 'google-token-de-teste' }, true);
+    (component as any).entrarGoogle({ credential: 'google-token-de-teste', nonce: 'nonce-controlado' }); render();
+    expect(auth.loginGoogle).toHaveBeenCalledOnceWith({ credential: 'google-token-de-teste', nonce: 'nonce-controlado' }, true);
     expect(router.navigateByUrl).toHaveBeenCalledWith('/page/deposito');
     expect(component.busy).toBeFalse();
   });
 
   it('exibe o erro do backend do Google sem prender loading', () => {
-    auth.loginGoogle.and.returnValue(throwError(() => ({ error: { message: 'Conta indisponível' } })));
-    (component as any).handleGoogleTokenResponse({ access_token: 'google-token-de-teste' }); render();
-    expect(element('[role="alert"]').textContent).toContain('Conta indisponível');
+    auth.loginGoogle.and.returnValue(throwError(() => ({ status: 401 })));
+    (component as any).entrarGoogle({ credential: 'google-token-de-teste', nonce: 'nonce-controlado' }); render();
+    expect(element('[role="alert"]').textContent).toContain('Não foi possível entrar com Google.');
     expect(component.busy).toBeFalse();
   });
 

@@ -1,7 +1,7 @@
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-foundation';
 import { MobileTotalBarComponent } from 'src/app/components/mobile-total-bar/mobile-total-bar.component';
-import { Subject, takeUntil } from 'rxjs';
+import { Subject, Subscription, takeUntil } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, OnDestroy, OnInit, ViewChild } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule } from '@angular/forms';
@@ -42,7 +42,13 @@ import { SiteBannerService } from '../../services/site-banner.service';
 export class FormBannerComponent implements OnInit, OnDestroy {
   isMobile = false;
   private readonly destroy$ = new Subject<void>();
-  ngOnDestroy(): void { this.destroy$.next(); this.destroy$.complete(); }
+  private leituraBanner?: Subscription;
+
+  ngOnDestroy(): void {
+    this.leituraBanner?.unsubscribe();
+    this.destroy$.next();
+    this.destroy$.complete();
+  }
   readonly posicoesTexto: Array<{ value: SiteBannerPosicaoTexto; label: string }> = [
     { value: 'ESQUERDA', label: 'Esquerda' },
     { value: 'CENTRO', label: 'Centro' },
@@ -61,6 +67,8 @@ export class FormBannerComponent implements OnInit, OnDestroy {
   isEditMode = false;
   bannerId!: number;
   carregando = false;
+  falhaCarregamento: string | null = null;
+  acessoRestrito = false;
   salvando = false;
   imagemSelecionada: File | null = null;
   imagemAtualUrl = '';
@@ -97,7 +105,11 @@ export class FormBannerComponent implements OnInit, OnDestroy {
       dataFim: [''],
     });
 
-    this.route.paramMap.subscribe((params) => {
+    this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
+      this.leituraBanner?.unsubscribe();
+      this.carregando = false;
+      this.falhaCarregamento = null;
+      this.acessoRestrito = false;
       const id = params.get('id');
       this.isEditMode = !!id;
       this.bannerId = id ? +id : 0;
@@ -184,11 +196,11 @@ export class FormBannerComponent implements OnInit, OnDestroy {
   }
 
   get podeSalvar(): boolean {
-    return !this.salvando && !this.carregando;
+    return !this.salvando && !this.carregando && !this.falhaCarregamento && !this.acessoRestrito;
   }
 
   get footerActions(): PageCardAction[] {
-    if (this.carregando) {
+    if (this.carregando || this.falhaCarregamento || this.acessoRestrito) {
       return [];
     }
 
@@ -213,6 +225,7 @@ export class FormBannerComponent implements OnInit, OnDestroy {
   }
 
   onSubmit(): void {
+    if (!this.podeSalvar) return;
     if (!this.isEditMode && !this.imagemSelecionada) {
       this.toastr.warning('Selecione uma imagem para criar o banner.');
       return;
@@ -241,24 +254,30 @@ export class FormBannerComponent implements OnInit, OnDestroy {
     });
   }
 
+  tentarNovamente(): void {
+    if (this.isEditMode && this.falhaCarregamento) this.carregarBanner(this.bannerId);
+  }
+
   private carregarBanner(id: number): void {
     this.carregando = true;
-    this.siteBannerService.buscarPorId(id).subscribe({
+    this.falhaCarregamento = null;
+    this.acessoRestrito = false;
+    this.leituraBanner = this.siteBannerService.buscarPorId(id).subscribe({
       next: (banner) => {
         this.carregando = false;
         this.preencherFormulario(banner);
         this.formState.loaded();
       },
-      error: () => {
+      error: erro => {
         this.carregando = false;
-        this.toastr.error('Erro ao carregar o banner.');
-        this.router.navigate(['/page/site/banners']);
+        this.acessoRestrito = erro?.status === 403;
+        if (!this.acessoRestrito) this.falhaCarregamento = erro?.userMessage || 'Erro ao carregar o banner.';
       },
     });
   }
 
   private carregarProximaOrdem(): void {
-    this.siteBannerService.listar({ page: 0, size: 200, sort: 'ordem,asc' }).subscribe({
+    this.leituraBanner = this.siteBannerService.listar({ page: 0, size: 200, sort: 'ordem,asc' }).subscribe({
       next: (response) => {
         const banners = Array.isArray(response) ? response : response.content || [];
         const maiorOrdem = banners.reduce((maior, banner) => Math.max(maior, Number(banner.ordem || 0)), 0);
