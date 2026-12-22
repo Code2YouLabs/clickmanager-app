@@ -3,7 +3,7 @@ import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-founda
 import { PageCardComponent } from 'src/app/components/page-card/page-card.component';
 import { SectionCardComponent } from 'src/app/components/section-card/section-card.component';
 import { MobileTotalBarComponent } from 'src/app/components/mobile-total-bar/mobile-total-bar.component';
-import { Subject, takeUntil, finalize, forkJoin, switchMap, of, timeout } from 'rxjs';
+import { Subject, takeUntil, finalize, forkJoin, timeout } from 'rxjs';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit, OnDestroy } from '@angular/core';
 import { ActivatedRoute, Router } from '@angular/router';
@@ -21,7 +21,6 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import { PricingCardComponent } from 'src/app/components/pricing-card/pricing-card.component';
 import { AuthService } from 'src/app/services/auth.service';
 import { Usuario } from 'src/app/models/usuario/usuario.model';
-import { CheckoutResponse } from 'src/app/models/billing-access.model';
 
 @Component({
   selector: 'app-billing-pagamento',
@@ -44,14 +43,12 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
 
   billing: BillingAccessResponse | null = null;
   loading = false;
-  jornadaComercial = false;
   cotacao: CotacaoComercial | null = null;
   compraPendente: string | null = null;
   conciliacaoLegada = false;
 
   get textoAcao(): string {
     if (this.compraPendente) return 'Consultar compra';
-    if (!this.jornadaComercial) return 'Pagar agora';
     if (!this.cotacao) return 'Consultar oferta';
     return this.cotacao.oferta.valorFinal === 0 ? 'Confirmar contratação' : 'Aceitar e pagar';
   }
@@ -117,10 +114,7 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
     this.erroPlanos = null;
     forkJoin({
       planos: this.billingService.listarPlanosInternos(),
-      historico: this.billingService.modoCheckout().pipe(switchMap(modo => {
-        this.jornadaComercial = modo.jornadaComercial;
-        return modo.jornadaComercial ? this.billingService.historicoComercial() : of(null);
-      })),
+      historico: this.billingService.historicoComercial(),
     }).pipe(takeUntil(this.destroy$)).subscribe({
       next: ({ planos, historico }) => {
         this.compraPendente = historico?.compraPendente ?? null;
@@ -273,60 +267,7 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
       this.abrirResultado(this.compraPendente);
       return;
     }
-    if (this.jornadaComercial) {
-      this.prosseguirJornada();
-      return;
-    }
-    if (!this.planoSelecionado?.id) {
-      this.toastr.warning('Selecione um plano para continuar.');
-      return;
-    }
-
-    this.loading = true;
-    this.billingService.checkoutAssinatura(this.planoSelecionado.id).pipe(finalize(() => this.loading = false)).subscribe({
-      next: (resp: CheckoutResponse) => {
-        const outcome = `${resp?.outcome || ''}`.toUpperCase();
-        const initPoint = resp?.initPoint || (resp as any)?.invoiceUrl;
-
-        if (outcome === 'PAYMENT_REQUIRED') {
-          if (!initPoint) {
-            this.toastr.error('Não foi possível iniciar o checkout.');
-            return;
-          }
-
-          sessionStorage.setItem('billing_checkout_pending', JSON.stringify(resp));
-          sessionStorage.setItem('asaas_last_payment_id', resp?.paymentReference || resp?.paymentId || '');
-          sessionStorage.setItem('asaas_last_invoice_url', initPoint);
-          window.location.href = initPoint;
-          return;
-        }
-
-        if (outcome === 'BENEFIT_APPLIED' || outcome === 'ALREADY_REGULAR') {
-          sessionStorage.setItem('billing_checkout_result', JSON.stringify(resp));
-          this.router.navigate(['/billing/confirmacao'], {
-            state: { billingConfirmationResult: resp }
-          });
-          return;
-        }
-
-        this.toastr.error(resp?.message || 'Não foi possível iniciar o checkout.');
-      },
-      error: (err) => {
-        if (err?.status === 403) {
-          this.ownerDenied = true;
-          this.toastr.error(err?.error?.message || 'Somente o proprietário pode regularizar a assinatura.');
-        } else if (err?.error?.billing) {
-          this.billingState.setFromErrorBody(err, this.router.url);
-          this.billing = this.billingState.snapshot;
-          this.toastr.error(this.billing?.message || 'Acesso bloqueado.');
-        } else {
-          this.toastr.error('Não foi possível iniciar o checkout.');
-        }
-      },
-      complete: () => {
-        this.loading = false;
-      }
-    });
+    this.prosseguirJornada();
   }
 
   voltarParaPlanos(): void {
@@ -341,7 +282,7 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
       this.billingService.cotar(planoId).pipe(takeUntil(this.destroy$), finalize(() => this.loading = false))
         .subscribe({
           next: cotacao => this.cotacao = cotacao,
-          error: () => this.toastr.error('Não foi possível consultar a oferta.'),
+          error: erro => this.tratarFalha(erro, 'Não foi possível consultar a oferta.'),
         });
       return;
     }
@@ -375,10 +316,23 @@ export class BillingPagamentoComponent implements OnInit, OnDestroy {
           this.verificarPlanos();
         }
         if (!erro?.avisoResultadoIndeterminado) {
-          this.toastr.error(erro?.error?.message || 'O aceite ainda não pôde ser verificado. Use a mesma oferta para tentar novamente.');
+          this.tratarFalha(erro, 'O aceite ainda não pôde ser verificado. Use a mesma oferta para tentar novamente.');
         }
       },
     });
+  }
+
+  private tratarFalha(erro: { status?: number; error?: { message?: string; billing?: BillingAccessResponse } }, fallback: string): void {
+    if (erro?.status === 403) {
+      this.ownerDenied = true;
+      this.toastr.error(erro.error?.message || 'Somente o proprietário pode regularizar a assinatura.');
+    } else if (erro?.error?.billing) {
+      this.billingState.setFromErrorBody(erro, this.router.url);
+      this.billing = this.billingState.snapshot;
+      this.toastr.error(this.billing?.message || 'Acesso bloqueado.');
+    } else {
+      this.toastr.error(erro?.error?.message || fallback);
+    }
   }
 
   private abrirResultado(paymentReference: string): void {

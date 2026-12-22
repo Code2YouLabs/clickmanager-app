@@ -20,18 +20,6 @@ export class BillingService {
     return this.api.get<BillingAccessResponse>(`${this.endpoint}/access-status`);
   }
 
-  checkout(body: any = {}): Observable<CheckoutResponse> {
-    return this.api.post<CheckoutResponse>(`${this.endpoint}/checkout`, body);
-  }
-
-  checkoutAssinatura(planoId: number): Observable<CheckoutResponse> {
-    return this.api.post<CheckoutResponse>(this.assinaturaCheckoutEndpoint, { planoId });
-  }
-
-  modoCheckout(): Observable<{ jornadaComercial: boolean }> {
-    return this.api.get<{ jornadaComercial: boolean }>(`${this.assinaturaCheckoutEndpoint}/modo`);
-  }
-
   cotar(planoId: number): Observable<CotacaoComercial> {
     return this.consultar<CotacaoComercial>(`${this.jornadaEndpoint}/oferta?planoId=${planoId}`);
   }
@@ -53,19 +41,10 @@ export class BillingService {
     return this.consultar<CheckoutResponse>(`${endpoint}/resultado?paymentReference=${encodeURIComponent(paymentReference)}`);
   }
 
-  resumoAssinatura(): Observable<any> {
-    return this.api.get<any>('api/billing/assinatura/resumo');
-  }
-
   listarPlanosInternos(): Observable<PlanoPublico[]> {
     return this.api.get<any[]>('api/billing/planos').pipe(
       map((planos) => (planos || []).map((plano, idx) => this.normalizarPlano(plano, idx)))
     );
-  }
-
-  checkoutUrl(url: string, body: any = {}): Observable<CheckoutResponse> {
-    const normalized = this.normalizeUrl(url);
-    return this.api.post<CheckoutResponse>(normalized, body);
   }
 
   listarPlanosPublicos(): Observable<PlanoPublico[]> {
@@ -76,13 +55,6 @@ export class BillingService {
 
   private consultar<T>(endpoint: string): Observable<T> {
     return this.api.get<T>(endpoint, undefined, new HttpContext().set(SILENT_REQUEST, true));
-  }
-
-  private normalizeUrl(url: string): string {
-    if (!url) return `${this.endpoint}/checkout`;
-    if (url.startsWith('http')) return url;
-    const clean = url.replace(/^\/+/, '');
-    return clean.startsWith('api/') ? clean : `api/${clean}`;
   }
 
   private normalizarPlano(plano: any, idx: number): PlanoPublico {

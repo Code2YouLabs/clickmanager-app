@@ -29,7 +29,7 @@
       <app-section-card title="Acesso comercial">
         @if (dados.conciliacaoLegada) {
           <p>O histórico legado desta empresa precisa de conciliação antes de novas contratações.</p>
-          <p>{{ billingAccess?.allowed ? 'O acesso atual segue a cobertura anterior.' : 'O acesso atual está bloqueado.' }}</p>
+          <p>{{ billingAccess?.allowed ? 'O acesso atual segue a cobertura registrada no núcleo comercial.' : 'O acesso atual está bloqueado.' }}</p>
         } @else {
           <p><strong>{{ situacoesComerciais[dados.acesso.estado] }}</strong></p>
           @for (origem of dados.acesso.origens; track origem) {
@@ -87,7 +87,8 @@
       @if (dados.pagamentosLegados.itens.length) {
         <app-section-card title="Pagamentos legados">
           @for (pagamento of dados.pagamentosLegados.itens; track pagamento.id) {
-            <dl class="assinatura-meta f-s-14">
+            <dl class="assinatura-meta assinatura-payment-item f-s-14"
+                [class.assinatura-payment-item--pending]="pagamento.estado === 'PENDENTE'">
               <div class="meta-row"><dt>Situação</dt><dd>{{ getStatusLabel(pagamento.estado) }}</dd></div>
               @if (pagamento.valor !== null) {
                 <div class="meta-row"><dt>Valor registrado</dt><dd>{{ pagamento.valor | number:'1.2-2':'pt-BR' }}</dd></div>
@@ -108,179 +109,6 @@
             <button mat-stroked-button type="button" [disabled]="!podeAvancarHistorico" (click)="carregarResumo(paginaComercial + 1)">Próxima</button>
           </div>
         }
-    </div>
-  } @else {
-    <div class="assinatura-page">
-      <section class="assinatura-alert" *ngIf="mostrarAlertaCobranca" role="alert">
-        <div class="assinatura-alert__info">
-          <mat-icon>warning_amber</mat-icon>
-          <div>
-            <strong>{{ alertTitle }}</strong>
-            <span>{{ alertSubtitle }}</span>
-          </div>
-        </div>
-        <div class="assinatura-alert__actions">
-          <span>{{ urgencyBadge }}</span>
-          <button mat-flat-button color="primary" type="button" *ngIf="mostrarAcaoRegularizacao" (click)="irParaPlanos()">
-            Regularizar agora
-          </button>
-        </div>
-      </section>
-
-      <section class="assinatura-overview" aria-label="Visão geral da assinatura">
-        <div class="assinatura-metrics">
-          @for (metrica of metricas; track metrica.label) {
-            <app-metric-card
-              [label]="metrica.label"
-              [value]="metrica.value"
-              [detail]="metrica.detail"
-              [icon]="metrica.icon"
-              [accent]="metrica.accent">
-            </app-metric-card>
-          }
-        </div>
-
-        <app-section-card [mobilePlain]="isMobile" titulo="Informações da assinatura">
-          <div class="assinatura-status-strip" *ngIf="resumo">
-            <span class="assinatura-status-chip" [ngClass]="classeStatus">{{ statusAssinatura }}</span>
-            <div class="status-texts">
-              <div class="f-w-600">{{ situacaoAssinatura }}</div>
-              <div class="text-muted f-s-13" *ngIf="billingAccess?.expiresAt">
-                Vencimento: {{ billingAccess?.expiresAt | date:'dd/MM/yyyy' }}
-              </div>
-            </div>
-          </div>
-
-          <dl class="assinatura-meta f-s-14">
-            <div class="meta-row">
-              <dt>Plano</dt>
-              <dd>{{ resumo?.planoNome || '-' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Código do plano</dt>
-              <dd>{{ resumo?.planoCodigo || '-' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Periodicidade</dt>
-              <dd>{{ resumo?.periodicidade || '-' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Início</dt>
-              <dd>{{ resumo?.inicio ? (resumo?.inicio | date:'dd/MM/yyyy') : '—' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Fim</dt>
-              <dd>{{ resumo?.fim ? (resumo?.fim | date:'dd/MM/yyyy') : '—' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>E-mail de cobrança</dt>
-              <dd>{{ resumo?.emailCobranca || '-' }}</dd>
-            </div>
-            <div class="meta-row">
-              <dt>Vencimento</dt>
-              <dd>{{ dueLabel || (billingAccess?.expiresAt ? (billingAccess?.expiresAt | date:'dd/MM/yyyy') : '—') }}</dd>
-            </div>
-          </dl>
-        </app-section-card>
-      </section>
-
-      <app-section-card [mobilePlain]="isMobile" titulo="Recursos do plano">
-        @if (beneficios.length || limites.length) {
-          <div class="feature-list">
-            <div class="feature-item" *ngFor="let b of beneficios">
-              <mat-icon>check_circle</mat-icon>
-              <span>{{ b }}</span>
-            </div>
-            <div class="feature-item feature-limit" *ngFor="let l of limites">
-              <mat-icon>task_alt</mat-icon>
-              <span>{{ l }}</span>
-            </div>
-          </div>
-        } @else {
-          <div class="empty-state">
-            <mat-icon>info</mat-icon>
-            <span>Nenhuma informação adicional.</span>
-          </div>
-        }
-      </app-section-card>
-
-      <app-section-card [mobilePlain]="isMobile" titulo="Histórico de pagamentos" subtitulo="Use esta tabela apenas para consulta das cobranças já geradas.">
-        <app-data-table
-          tableLabel="Histórico de pagamentos"
-          [columns]="pagamentoColumns"
-          [data]="pagamentos"
-          [search]="{ enabled: false }"
-          [emptyState]="historicoEmptyState"
-          rowKey="id">
-
-          <ng-template appDataTableCell="valor" let-p>
-            {{ p.valor | currency:(resumo?.moeda || 'BRL'):'symbol':'1.2-2':'pt-BR' }}
-          </ng-template>
-
-          <ng-template appDataTableCell="forma">
-            {{ resumo?.gateway || 'Gateway' }}
-          </ng-template>
-
-          <ng-template appDataTableCell="criado" let-p>
-            {{ p.criadoEm | date:'dd/MM/yyyy' }}
-          </ng-template>
-
-          <ng-template appDataTableCell="confirmado" let-p>
-            {{ p.confirmadoEm ? (p.confirmadoEm | date:'dd/MM/yyyy') : '—' }}
-          </ng-template>
-
-          <ng-template appDataTableCell="status" let-p>
-            <span [class]="pagamentoRowClass(p)">
-              <span class="assinatura-status-chip" [ngClass]="getStatusClass(p.status)">{{ getStatusLabel(p.status) }}</span>
-              <small *ngIf="statusPendente(p.status)">Cobrança pendente</small>
-            </span>
-          </ng-template>
-
-          <ng-template appDataTableCell="referencia" let-p>
-            {{ p.referenciaExterna || '—' }}
-          </ng-template>
-
-          <ng-template appDataTableCell="link" let-p>
-            <button
-              mat-flat-button
-              color="primary"
-              type="button"
-              *ngIf="podeAbrirCobranca(p); else semCobranca"
-              (click)="abrirLink(p.invoiceUrl)">
-              Abrir cobrança
-            </button>
-            <ng-template #semCobranca>—</ng-template>
-          </ng-template>
-
-          <ng-template [appDataTableItem]="pagamentos" let-p>
-            <article class="assinatura-payment-item" [class.assinatura-payment-item--pending]="statusPendente(p.status)">
-              <div>
-                <strong>{{ p.valor | currency:(resumo?.moeda || 'BRL'):'symbol':'1.2-2':'pt-BR' }}</strong>
-                <span>{{ p.criadoEm | date:'dd/MM/yyyy' }}</span>
-              </div>
-              <span class="assinatura-status-chip" [ngClass]="getStatusClass(p.status)">{{ getStatusLabel(p.status) }}</span>
-              <dl>
-                <div>
-                  <dt>Confirmado</dt>
-                  <dd>{{ p.confirmadoEm ? (p.confirmadoEm | date:'dd/MM/yyyy') : '—' }}</dd>
-                </div>
-                <div>
-                  <dt>Referência</dt>
-                  <dd>{{ p.referenciaExterna || '—' }}</dd>
-                </div>
-              </dl>
-              <button
-                mat-flat-button
-                color="primary"
-                type="button"
-                *ngIf="podeAbrirCobranca(p)"
-                (click)="abrirLink(p.invoiceUrl)">
-                Abrir cobrança
-              </button>
-            </article>
-          </ng-template>
-        </app-data-table>
-      </app-section-card>
     </div>
   }
   @if (isMobile && pageHeaderActionLabel && !loading && !error && !acessoNegado) {
