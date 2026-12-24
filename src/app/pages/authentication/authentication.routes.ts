@@ -5,9 +5,6 @@ import { AppBoxedLoginComponent } from './boxed-login/boxed-login.component';
 import { AppBoxedTwoStepsComponent } from './boxed-two-steps/boxed-two-steps.component';
 import { AppErrorComponent } from './error/error.component';
 import { AppMaintenanceComponent } from './maintenance/maintenance.component';
-import { AppSideForgotPasswordComponent } from './side-forgot-password/side-forgot-password.component';
-import { AppSideLoginComponent } from './side-login/side-login.component';
-import { AppSideRegisterComponent } from './side-register/side-register.component';
 import { AppSideTwoStepsComponent } from './side-two-steps/side-two-steps.component';
 import { AppBoxedResetPasswordComponent } from './boxed-reset-password/boxed-reset-password.component';
 import { AppCadastroConcluidoComponent } from './cadastro-concluido/cadastro-concluido.component';
@@ -26,6 +23,15 @@ export const AuthenticationRoutes: Routes = [
         path: 'resetar-senha',
         component: AppBoxedResetPasswordComponent,
       },
+      {
+        path: 'regularizar-identidade',
+        component: AppBoxedResetPasswordComponent,
+        data: { regularizacaoAssistida: true },
+      },
+      ...(['confirmar-email', 'confirmar-troca-email'] as const).map(path => ({
+        path,
+        loadComponent: () => import('./confirmar-email-erp.component').then(pagina => pagina.ConfirmarEmailErpComponent),
+      })),
       {
         path: 'login',
         component: AppBoxedLoginComponent,
@@ -56,15 +62,15 @@ export const AuthenticationRoutes: Routes = [
       },
       {
         path: 'side-forgot-pwd',
-        component: AppSideForgotPasswordComponent,
+        component: AppBoxedForgotPasswordComponent,
       },
       {
         path: 'side-login',
-        component: AppSideLoginComponent,
+        component: AppBoxedLoginComponent,
       },
       {
         path: 'side-register',
-        component: AppSideRegisterComponent,
+        component: AppBoxedRegisterComponent,
       },
       {
         path: 'side-two-steps',

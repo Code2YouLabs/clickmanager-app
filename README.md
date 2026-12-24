@@ -70,3 +70,7 @@ docker-compose -f docker-compose.prod.yml ps app
 
 Em produção, chamadas para `/api/` e `/auth/` são relativas ao domínio e devem
 ser encaminhadas pelo proxy principal para o backend.
+
+## Arquitetura proposta de sessão
+
+O [guia de integração de Identidade e sessões](docs/development/identidade-sessoes-guia-recorte-1-3-1-0.md) descreve o consumo planejado para o Recorte 1.3.1.2.

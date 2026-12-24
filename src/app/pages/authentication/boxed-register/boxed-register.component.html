@@ -6,12 +6,17 @@
         <div class="auth-intro">
           <h1 id="register-title">Crie sua conta</h1>
           <p>Informe seus dados para começar no ClickManager.</p>
+          @if (diasGratuitos !== null) {
+            <p>Experimentação de {{ diasGratuitos }} {{ diasGratuitos === 1 ? 'dia' : 'dias' }} a partir do cadastro.</p>
+          }
+          @if (ofertaIndisponivel) {
+            <p role="status">A oferta está indisponível neste momento.</p>
+            <button mat-button type="button" (click)="recarregarOferta()">Consultar novamente</button>
+          }
         </div>
       </header>
-      <button type="button" mat-stroked-button class="auth-google-btn" [disabled]="busy" [attr.aria-busy]="googleLoading" (click)="handleGoogleClick()">
-        <span class="auth-google-btn__icon"><img src="assets/images/svgs/google-icon.svg" alt="" width="20" height="20" /></span>
-        {{ googleLoading ? 'Entrando...' : 'Continuar com Google' }}
-      </button>
+
+      <app-erp-google-button [desafio]="prepararGoogle" [ocupado]="busy" (obtida)="cadastrarGoogle($event)" />
       <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
 
       <form #authForm class="auth-form" [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="handleEnter($event)" [attr.aria-busy]="busy">
@@ -39,9 +44,9 @@
               <button type="button" mat-icon-button matSuffix [attr.aria-label]="showPassword ? 'Ocultar senha' : 'Mostrar senha'" [attr.aria-pressed]="showPassword" (click)="showPassword = !showPassword">
                 <mat-icon>{{ showPassword ? 'visibility_off' : 'visibility' }}</mat-icon>
               </button>
-              <mat-hint>Use pelo menos 6 caracteres.</mat-hint>
+              <mat-hint>Use pelo menos {{ minimoSenha }} caracteres.</mat-hint>
               @if (usuarioSenhaControl.hasError('required')) { <mat-error>Senha é obrigatória.</mat-error> }
-              @else if (usuarioSenhaControl.hasError('minlength')) { <mat-error>A senha deve ter no mínimo 6 caracteres.</mat-error> }
+              @else if (usuarioSenhaControl.hasError('minlength')) { <mat-error>A senha deve ter no mínimo {{ minimoSenha }} caracteres.</mat-error> }
             </mat-form-field>
           </div>
           <div class="auth-field">

@@ -94,11 +94,17 @@ describe('ComercialListComponent Kanban', () => {
     TestBed.resetTestingModule();
   });
 
+  function consultaPedidos(tamanho: number, status: string | null, excluirFinalizados: boolean): Parameters<GraficaProdutoService["listarPedidosComerciais"]> {
+    return [0, tamanho, status, null, 'createdAt,desc', false, false, {
+      criacaoDe: null, criacaoAte: null, entregaDe: null, entregaAte: null, cliente: null, excluirFinalizados,
+    }];
+  }
+
   it('usa Lista como padrão e preserva status query param', () => {
     emitRoute('pedidos', 'PRONTO');
 
     expect(component.viewMode).toBe('lista');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 10, 'PRONTO');
+    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(...consultaPedidos(10, 'PRONTO', false));
     expect(fixture.nativeElement.querySelector('app-kanban-board')).toBeFalsy();
   });
 
@@ -122,12 +128,15 @@ describe('ComercialListComponent Kanban', () => {
     component.alterarVisualizacao('kanban');
 
     expect(component.viewMode).toBe('kanban');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'AGUARDANDO_PAGAMENTO');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'PENDENTE');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'EM_PRODUCAO');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'PRONTO');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'ENTREGUE');
-    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(0, 20, 'CANCELADO');
+    expect(service.listarPedidosComerciais.calls.allArgs().filter(([, tamanho]) => tamanho === 20)).toEqual(
+      ['AGUARDANDO_PAGAMENTO', 'PENDENTE', 'EM_PRODUCAO', 'PRONTO'].map(status => consultaPedidos(20, status, true)),
+    );
+
+    emitRoute('pedidos', undefined, true);
+    expect(component.kanbanColumns.map(column => column.id)).toContain('ENTREGUE');
+    expect(component.kanbanColumns.map(column => column.id)).toContain('CANCELADO');
+    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(...consultaPedidos(20, 'ENTREGUE', false));
+    expect(service.listarPedidosComerciais).toHaveBeenCalledWith(...consultaPedidos(20, 'CANCELADO', false));
   });
 
   it('ativa modo ampliado apenas no Kanban e limpa ao voltar para Lista', () => {
@@ -152,7 +161,7 @@ describe('ComercialListComponent Kanban', () => {
 
     const kanbanCalls = service.listarPedidosComerciais.calls.allArgs()
       .filter(([, size]) => size === 20);
-    expect(kanbanCalls).toEqual([[0, 20, 'PRONTO']]);
+    expect(kanbanCalls).toEqual([consultaPedidos(20, 'PRONTO', false)]);
     expect(component.kanbanColumns.map((column) => column.id)).toEqual(['PRONTO']);
   });
 
@@ -224,7 +233,7 @@ describe('ComercialListComponent Kanban', () => {
     for (const [origem, destino] of cenarios) {
       service.buscarFluxoPedidoComercial.calls.reset();
       service.alterarStatusPedidoComercial.calls.reset();
-      montarKanban();
+      montarKanban(true);
       const source = coluna(origem);
       const target = coluna(destino);
       const item = source.items[0];
@@ -239,7 +248,7 @@ describe('ComercialListComponent Kanban', () => {
   });
 
   it('bloqueia transição não permitida com motivo do fluxo e não chama PATCH', () => {
-    montarKanban();
+    montarKanban(true);
     const source = coluna('PRONTO');
     const target = coluna('ENTREGUE');
     const item = source.items[0];
@@ -269,7 +278,7 @@ describe('ComercialListComponent Kanban', () => {
   });
 
   it('confirma cancelamento antes de chamar PATCH', () => {
-    montarKanban();
+    montarKanban(true);
     const source = coluna('PENDENTE');
     const target = coluna('CANCELADO');
     const item = source.items[0];
@@ -291,6 +300,7 @@ describe('ComercialListComponent Kanban', () => {
 
   it('faz optimistic update e mantém no sucesso sem recarregar Kanban inteiro', () => {
     montarKanban();
+    const consultasAntes = service.listarPedidosComerciais.calls.count();
     const source = coluna('PENDENTE');
     const target = coluna('EM_PRODUCAO');
     const item = source.items[0];
@@ -313,7 +323,7 @@ describe('ComercialListComponent Kanban', () => {
     patch$.complete();
 
     expect(component.pedidoMovendo(item)).toBeFalse();
-    expect(service.listarPedidosComerciais.calls.allArgs().filter(([, size]) => size === 20).length).toBe(6);
+    expect(service.listarPedidosComerciais.calls.count()).toBe(consultasAntes);
   });
 
   it('restaura card, status e contadores quando PATCH falha', () => {
@@ -377,7 +387,7 @@ describe('ComercialListComponent Kanban', () => {
   });
 
   it('marca status finais e filtro de status como não arrastáveis', () => {
-    montarKanban();
+    montarKanban(true);
 
     expect(component.isPedidoDragDisabled(coluna('ENTREGUE').items[0])).toBeTrue();
     expect(component.isPedidoDragDisabled(coluna('CANCELADO').items[0])).toBeTrue();
@@ -436,14 +446,14 @@ describe('ComercialListComponent Kanban', () => {
     fluxoA$.complete();
   });
 
-  function emitRoute(tipo: 'rascunhos' | 'orcamentos' | 'pedidos', status?: string): void {
+  function emitRoute(tipo: 'rascunhos' | 'orcamentos' | 'pedidos', status?: string, incluirFinalizados = false): void {
     routeData$.next({ tipo });
-    queryParamMap$.next(convertToParamMap(status ? { status } : {}));
+    queryParamMap$.next(convertToParamMap({ ...(status ? { status } : {}), ...(incluirFinalizados ? { incluirFinalizados: 'true' } : {}) }));
     fixture.detectChanges();
   }
 
-  function montarKanban(): void {
-    emitRoute('pedidos');
+  function montarKanban(incluirFinalizados = false): void {
+    emitRoute('pedidos', undefined, incluirFinalizados);
     component.alterarVisualizacao('kanban');
   }
 
@@ -461,7 +471,7 @@ describe('ComercialListComponent Kanban', () => {
   });
 
   it('mobile respeita cancelamento do seletor, permissão, status finais e filtro', () => {
-    viewport.next({ matches: true, breakpoints: {} }); montarKanban();
+    viewport.next({ matches: true, breakpoints: {} }); montarKanban(true);
     const item = coluna('PENDENTE').items[0];
     dialog.open.and.returnValue({ afterClosed: () => of(null) } as any);
     component.moverPedidoMobile(item); expect(service.alterarStatusPedidoComercial).not.toHaveBeenCalled();
@@ -491,7 +501,7 @@ describe('ComercialListComponent Kanban', () => {
 
   for (const confirmar of [false, true]) {
     it(`mobile ${confirmar ? 'confirma' : 'recusa'} cancelamento pelo diálogo existente`, () => {
-      viewport.next({ matches: true, breakpoints: {} }); montarKanban();
+      viewport.next({ matches: true, breakpoints: {} }); montarKanban(true);
       const item = coluna('PENDENTE').items[0];
       dialog.open.and.returnValues(
         { afterClosed: () => of({ status: 'CANCELADO' }) } as any,

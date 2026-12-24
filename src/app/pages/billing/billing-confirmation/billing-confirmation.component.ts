@@ -3,7 +3,7 @@ import { Component, OnInit } from '@angular/core';
 import { MatButtonModule } from '@angular/material/button';
 import { MatCardModule } from '@angular/material/card';
 import { MatIconModule } from '@angular/material/icon';
-import { ActivatedRoute, Router } from '@angular/router';
+import { Router } from '@angular/router';
 import { CardHeaderComponent } from 'src/app/components/card-header/card-header.component';
 import { CheckoutResponse } from 'src/app/models/billing-access.model';
 import { BillingStateService } from '../services/billing-state.service';
@@ -23,10 +23,13 @@ type BillingConfirmationMode =
 })
 export class BillingConfirmationComponent implements OnInit {
   result: CheckoutResponse | null = null;
+  get compraComercial(): boolean {
+    return this.result?.paymentReference?.startsWith('cm-oferta:') === true;
+  }
+
   mode: BillingConfirmationMode = 'PAYMENT_CONFIRMED';
 
   constructor(
-    private route: ActivatedRoute,
     private router: Router,
     private billingState: BillingStateService
   ) {}
@@ -108,7 +111,7 @@ export class BillingConfirmationComponent implements OnInit {
       case 'PARTIAL_BENEFIT':
         return 'Pagamento confirmado com benefício';
       case 'BENEFIT_EXEMPTION':
-        return 'Assinatura liberada por isenção';
+        return this.compraComercial ? 'Contratação por isenção confirmada' : 'Assinatura liberada por isenção';
       case 'ALREADY_REGULAR':
         return 'Assinatura já regularizada';
       case 'PAYMENT_CONFIRMED':
@@ -118,6 +121,7 @@ export class BillingConfirmationComponent implements OnInit {
   }
 
   get subtitle(): string {
+    if (this.compraComercial) return 'A contratação foi registrada. Consulte as datas do período adquirido em Minha assinatura.';
     switch (this.mode) {
       case 'PARTIAL_BENEFIT':
         return 'Seu pagamento foi concluído com uma condição exclusiva pensada para a sua empresa.';
@@ -134,6 +138,12 @@ export class BillingConfirmationComponent implements OnInit {
   get message(): string {
     if (this.result?.message?.trim()) {
       return this.result.message.trim();
+    }
+
+    if (this.compraComercial) {
+      return this.mode === 'BENEFIT_EXEMPTION'
+        ? 'A isenção foi registrada e a contratação não gerou cobrança.'
+        : 'O pagamento desta compra foi confirmado.';
     }
 
     switch (this.mode) {
@@ -164,6 +174,7 @@ export class BillingConfirmationComponent implements OnInit {
   }
 
   get destaqueBody(): string {
+    if (this.compraComercial) return 'As condições e as datas da contratação estão disponíveis no histórico da empresa.';
     if ((this.mode === 'PARTIAL_BENEFIT' || this.mode === 'BENEFIT_EXEMPTION') && this.result?.benefitCode) {
       return this.mode === 'PARTIAL_BENEFIT'
         ? `Como reconhecimento pelo valor da sua empresa para o ClickManager, aplicamos um benefício exclusivo na sua assinatura. Código do benefício: ${this.result.benefitCode}.`
@@ -198,7 +209,7 @@ export class BillingConfirmationComponent implements OnInit {
     if (this.mode === 'BENEFIT_EXEMPTION') {
       return 'Isenção especial';
     }
-    return 'Assinatura ativa';
+    return this.compraComercial ? 'Contratação registrada' : 'Assinatura ativa';
   }
 
   get cardClass(): string {
@@ -242,9 +253,10 @@ export class BillingConfirmationComponent implements OnInit {
     const stateResult = window.history.state?.billingConfirmationResult as CheckoutResponse | undefined;
     const storedRaw = sessionStorage.getItem('billing_checkout_result');
     const storedResult = storedRaw ? this.parseStoredResult(storedRaw) : null;
-    const previewResult = this.resolvePreviewResult();
-
-    this.result = stateResult || storedResult || previewResult || { provider: 'ASAAS', outcome: 'PAYMENT_CONFIRMED' };
+    const resultado = stateResult || storedResult;
+    if (resultado && ['PAYMENT_CONFIRMED', 'BENEFIT_APPLIED', 'ALREADY_REGULAR'].includes(resultado.outcome ?? '')) {
+      this.result = resultado;
+    }
     this.mode = this.resolveMode(this.result);
 
     if (storedRaw) {
@@ -288,57 +300,4 @@ export class BillingConfirmationComponent implements OnInit {
     }
   }
 
-  private resolvePreviewResult(): CheckoutResponse | null {
-    const mode = `${this.route.snapshot.queryParamMap.get('modo') || ''}`.trim().toLowerCase();
-
-    switch (mode) {
-      case 'isencao':
-        return {
-          provider: 'ADMIN_BENEFICIO',
-          outcome: 'BENEFIT_APPLIED',
-          originalValue: 574.5,
-          finalValue: 0,
-          requiresPayment: false,
-          benefitApplied: true,
-          benefitCode: 'CLIENTE_ESPECIAL',
-          confirmationMode: 'BENEFIT_EXEMPTION',
-          message: 'Sua assinatura foi liberada com uma isenção especial por você ser um cliente especial.'
-        };
-      case 'parcial':
-        return {
-          provider: 'ASAAS',
-          outcome: 'PAYMENT_CONFIRMED',
-          originalValue: 1149,
-          finalValue: 574.5,
-          requiresPayment: false,
-          benefitApplied: true,
-          benefitCode: 'CLIENTE_ESPECIAL',
-          confirmationMode: 'PARTIAL_BENEFIT',
-          message: 'Pagamento confirmado com benefício parcial aplicado por você ser um cliente especial.'
-        };
-      case 'regular':
-        return {
-          provider: 'ASAAS',
-          outcome: 'ALREADY_REGULAR',
-          originalValue: 574.5,
-          finalValue: 574.5,
-          requiresPayment: false,
-          benefitApplied: false,
-          confirmationMode: 'ALREADY_REGULAR',
-          message: 'Assinatura já está regular para o plano selecionado.'
-        };
-      case 'pagamento':
-        return {
-          provider: 'ASAAS',
-          outcome: 'PAYMENT_CONFIRMED',
-          originalValue: 574.5,
-          finalValue: 574.5,
-          requiresPayment: false,
-          benefitApplied: false,
-          message: 'Pagamento confirmado e assinatura validada com sucesso.'
-        };
-      default:
-        return null;
-    }
-  }
 }

@@ -33,10 +33,10 @@ describe('Regularizar assinatura — fundação mobile', () => {
   beforeEach(() => {
     sessionStorage.removeItem('billing_selected_plan'); viewport = new BehaviorSubject({ matches: true, breakpoints: {} }); user = new BehaviorSubject({ proprietario: true }); query = { returnUrl: null, planoId: null };
     state = { snapshot: { proprietario: true, planoId: 1, expiresAt: '2026-11-17' }, setFromResponse: jasmine.createSpy(), setFromErrorBody: jasmine.createSpy() };
-    api = jasmine.createSpyObj('BillingService', ['obterStatus', 'listarPlanosInternos', 'checkoutAssinatura']); api.obterStatus.and.returnValue(of(state.snapshot)); api.listarPlanosInternos.and.returnValue(of([planos[2], planos[0], planos[1]])); api.checkoutAssinatura.and.returnValue(of({ outcome: 'ALREADY_REGULAR', requiresPayment: false })); toastr = jasmine.createSpyObj('ToastrService', ['success', 'error', 'warning']);
+    api = jasmine.createSpyObj('BillingService', ['obterStatus', 'listarPlanosInternos', 'cotar', 'aceitar', 'historicoComercial']); api.obterStatus.and.returnValue(of(state.snapshot)); api.historicoComercial.and.returnValue(of({ compraPendente: null, conciliacaoLegada: false })); api.listarPlanosInternos.and.returnValue(of([planos[2], planos[0], planos[1]])); toastr = jasmine.createSpyObj('ToastrService', ['success', 'error', 'warning']);
     TestBed.configureTestingModule({ imports: [BillingPagamentoComponent, NoopAnimationsModule, TablerIconsModule.pick(TablerIcons)], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { snapshot: { queryParamMap: { get: (key: string) => query[key] } } } }, { provide: BreakpointObserver, useValue: { observe: () => viewport } }, { provide: AuthService, useValue: { usuario$: user } }, { provide: BillingService, useValue: api }, { provide: BillingStateService, useValue: state }, { provide: ToastrService, useValue: toastr }] }); navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true); navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
   });
-  afterEach(() => { fixture?.destroy(); sessionStorage.removeItem('billing_selected_plan'); sessionStorage.removeItem('billing_checkout_result'); });
+  afterEach(() => { fixture?.destroy(); sessionStorage.removeItem('billing_selected_plan'); sessionStorage.removeItem('billing_checkout_pending'); });
   it('usa PageCard, Voltar no cabeçalho, planos expansíveis e um rodapé compartilhado', async () => {
     await create(); expect(root().querySelector('app-page-card')).not.toBeNull(); expect(root().querySelectorAll('app-section-card').length).toBe(3); expect(root().querySelectorAll('.section-card__toggle[aria-expanded="true"]').length).toBe(0); expect(root().querySelectorAll('app-mobile-total-bar').length).toBe(1); expect(root().querySelectorAll('button').length).toBeGreaterThan(0);
     const back = root().querySelector<HTMLButtonElement>('[page-mobile-header-actions]')!; expect(back.textContent).toContain('Voltar'); back.click(); expect(navigate).toHaveBeenCalledWith(['/billing/minha-assinatura']);
@@ -49,7 +49,7 @@ describe('Regularizar assinatura — fundação mobile', () => {
     expect(featured.querySelector('.billing-mobile__plan-badge')?.textContent).toContain('Mais vendido');
     expect(featured.querySelector('.section-card__toggle')?.getAttribute('aria-expanded')).toBe('false');
     expect(c().planoSelecionado?.id).toBe(1);
-    expect(api.checkoutAssinatura).not.toHaveBeenCalled();
+    expect(api.cotar).not.toHaveBeenCalled();
     c().expandirPlano(2, true); c().expandirPlano(2, false); await settle();
     expect(c().mobilePlanoAberto).toBeNull(); expect(featured.querySelector('.billing-mobile__plan-badge')).not.toBeNull();
   });
@@ -60,22 +60,40 @@ describe('Regularizar assinatura — fundação mobile', () => {
     query.returnUrl = '/billing/minha-assinatura'; await create(); root().querySelector<HTMLButtonElement>('[page-mobile-header-actions]')!.click(); expect(navigateByUrl).toHaveBeenCalledWith('/billing/minha-assinatura');
   });
   it('expandir não seleciona nem paga; Selecionar mantém plano, resumo e sessionStorage', async () => {
-    await create(); c().expandirPlano(2, true); await settle(); expect(c().planoSelecionado?.id).toBe(1); expect(api.checkoutAssinatura).not.toHaveBeenCalled();
-    root().querySelectorAll('app-pricing-card button')[1].dispatchEvent(new MouseEvent('click', { bubbles: true })); await settle(); expect(c().planoSelecionado?.id).toBe(2); expect(sessionStorage.getItem('billing_selected_plan')).toBe('2'); expect(root().querySelector('.selected-plan-summary')?.textContent).toContain('Semestral Pro'); expect(c().precoMensal(planos[1])).toBeCloseTo(107.9); expect(root().querySelector('.selected-plan-summary')?.textContent).toContain('647,40'); expect(api.checkoutAssinatura).not.toHaveBeenCalled();
+    await create(); c().expandirPlano(2, true); await settle(); expect(c().planoSelecionado?.id).toBe(1); expect(api.cotar).not.toHaveBeenCalled();
+    root().querySelectorAll('app-pricing-card button')[1].dispatchEvent(new MouseEvent('click', { bubbles: true })); await settle(); expect(c().planoSelecionado?.id).toBe(2); expect(sessionStorage.getItem('billing_selected_plan')).toBe('2'); expect(root().querySelector('.selected-plan-summary')?.textContent).toContain('Semestral Pro'); expect(c().precoMensal(planos[1])).toBeCloseTo(107.9); expect(root().querySelector('.selected-plan-summary')?.textContent).toContain('647,40'); expect(api.cotar).not.toHaveBeenCalled();
   });
   it('preserva preferência por planoId e ordenação dos planos', async () => {
     query.planoId = '3'; await create(); expect(c().planos.map(p => p.id)).toEqual([1, 2, 3]); expect(c().planoSelecionado?.id).toBe(3); expect(c().mobilePlanoAberto).toBeNull();
   });
-  it('pagar usa handler e endpoint atuais uma vez, sem iniciar pagamento ao selecionar', async () => {
-    const pending = new Subject<any>(); api.checkoutAssinatura.and.returnValue(pending); await create(); c().selecionar(planos[2]); root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.click(); c().pagarMobile(); await settle(); expect(api.checkoutAssinatura).toHaveBeenCalledOnceWith(3); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
-    pending.next({ outcome: 'BENEFIT_APPLIED', benefitApplied: true }); pending.complete(); await settle(); expect(navigate).toHaveBeenCalledWith(['/billing/confirmacao'], { state: { billingConfirmationResult: { outcome: 'BENEFIT_APPLIED', benefitApplied: true } } }); expect(c().loading).toBeFalse();
+  it('cota uma única vez e aceita a oferta somente após a segunda ação', async () => {
+    const pending = new Subject<any>();
+    api.cotar.and.returnValue(pending);
+    api.aceitar.and.returnValue(of({ outcome: 'BENEFIT_APPLIED', paymentReference: 'cm-oferta:fixture' }));
+
+    await create();
+    c().selecionar(planos[2]);
+    root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.click();
+    c().pagarMobile();
+    await settle();
+    expect(api.cotar).toHaveBeenCalledOnceWith(3);
+    expect(api.aceitar).not.toHaveBeenCalled();
+    expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
+
+    pending.next({ oferta: { valorFinal: 0, moeda: 'BRL', meses: 12, tolerancia: 5 }, versaoOferta: 'fixture' });
+    pending.complete();
+    c().pagarMobile();
+    await settle();
+    expect(api.aceitar).toHaveBeenCalledOnceWith(jasmine.objectContaining({ planoId: 3, versaoOferta: 'fixture' }));
+    expect(navigate).toHaveBeenCalledWith(['/billing/return']);
+    expect(c().loading).toBeFalse();
   });
   it('erro libera loading e permite nova tentativa preservando seleção', async () => {
-    api.checkoutAssinatura.and.returnValue(throwError(() => ({ status: 500 }))); await create(); c().selecionar(planos[1]); c().pagarMobile(); await settle(); expect(c().loading).toBeFalse(); expect(c().planoSelecionado?.id).toBe(2); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeFalse(); c().pagarMobile(); expect(api.checkoutAssinatura).toHaveBeenCalledTimes(2);
+    api.cotar.and.returnValue(throwError(() => ({ status: 500 }))); await create(); c().selecionar(planos[1]); c().pagarMobile(); await settle(); expect(c().loading).toBeFalse(); expect(c().planoSelecionado?.id).toBe(2); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeFalse(); c().pagarMobile(); expect(api.cotar).toHaveBeenCalledTimes(2);
   });
   it('preserva a validação do proprietário e bloqueia novas tentativas após 403', async () => {
-    await create(); user.next({ proprietario: false }); await settle(); c().pagarMobile(); expect(api.checkoutAssinatura).not.toHaveBeenCalled(); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
-    user.next({ proprietario: true }); api.checkoutAssinatura.and.returnValue(throwError(() => ({ status: 403 }))); c().pagarMobile(); await settle(); expect(c().ownerDenied).toBeTrue(); expect(c().loading).toBeFalse(); expect(root().textContent).toContain('Somente o proprietário');
+    await create(); user.next({ proprietario: false }); await settle(); c().pagarMobile(); expect(api.cotar).not.toHaveBeenCalled(); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
+    user.next({ proprietario: true }); api.cotar.and.returnValue(throwError(() => ({ status: 403 }))); c().pagarMobile(); await settle(); expect(c().ownerDenied).toBeTrue(); expect(c().loading).toBeFalse(); expect(root().textContent).toContain('Somente o proprietário');
   });
   it('estados loading, erro, retry e vazio não liberam pagamento', async () => {
     state.snapshot = null; const pending = new Subject<any>(); api.obterStatus.and.returnValue(pending); await create(); expect(root().textContent).toContain('Carregando planos'); expect(c().podePagarMobile).toBeFalse(); pending.error({}); await settle(); expect(root().querySelector('[role="alert"]')).not.toBeNull(); api.obterStatus.and.returnValue(of({ proprietario: true })); api.listarPlanosInternos.and.returnValue(of([])); c().tentarNovamente(); await settle(); expect(root().textContent).toContain('Nenhum plano disponível'); expect(c().podePagarMobile).toBeFalse();

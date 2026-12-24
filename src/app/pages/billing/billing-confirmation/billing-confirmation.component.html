@@ -2,6 +2,10 @@
   <app-card-header titulo="Confirmação da assinatura" [mostrarDivisor]="true"></app-card-header>
 
   <mat-card-content>
+    @if (!result) {
+      <p role="status">Nenhuma confirmação de compra disponível nesta sessão.</p>
+      <button mat-flat-button color="primary" (click)="irParaAssinatura()">Ver minha assinatura</button>
+    } @else {
     <div class="confirmation-layout">
       <div class="confirmation-hero" [ngClass]="cardClass">
         <div class="confirmation-hero__icon">
@@ -46,5 +50,6 @@
         </button>
       </div>
     </div>
+    }
   </mat-card-content>
 </mat-card>

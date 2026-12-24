@@ -1,0 +1,70 @@
+<app-section-card title="Segurança">
+  @if (carregando()) { <p role="status">Carregando dados de segurança…</p> }
+  @if (falha()) {
+    <p role="alert">{{ falha() }}</p>
+    @if (!dados()) { <button mat-stroked-button type="button" (click)="carregar()">Tentar novamente</button> }
+  }
+  @if (retorno()) { <p role="status">{{ retorno() }}</p> }
+  @if (dados(); as conta) {
+    <dl>
+      <div><dt>Métodos comprovados</dt><dd>
+        @for (metodo of conta.metodos; track metodo) {
+          {{ metodo === 'SENHA' ? 'Senha' : 'Google' }}{{ $last ? '' : ', ' }}
+        } @empty { Sem comprovação }
+      </dd></div>
+      <div><dt>Último login</dt><dd>{{ (conta.ultimoLogin | date:'dd/MM/yyyy HH:mm') ?? 'Sem registro confirmado' }}</dd></div>
+      <div><dt>Sessões vigentes</dt><dd>{{ conta.sessoesVigentes }}</dd></div>
+      <div><dt>Verificação de e-mail</dt><dd>{{ conta.emailVerificado === true ? 'Verificado' : 'Sem verificação confirmada' }}</dd></div>
+      <div><dt>Recuperação</dt><dd>{{ conta.recuperacaoDisponivel ? 'Disponível' : 'Indisponível' }}</dd></div>
+    </dl>
+    <form #operacao="ngForm" (ngSubmit)="confirmar(conta)" autocomplete="off">
+      <mat-form-field appearance="outline">
+        <mat-label>Ação de segurança</mat-label>
+        <mat-select name="acao" [ngModel]="acao()" (ngModelChange)="selecionar($event)" [disabled]="enviando()">
+          <mat-option value="">Selecione</mat-option>
+          @if (conta.metodos.length) { <mat-option value="senha">{{ conta.metodos.includes('SENHA') ? 'Alterar senha' : 'Configurar senha' }}</mat-option> }
+          @if (!conta.metodos.includes('GOOGLE') && conta.metodos.includes('SENHA')) { <mat-option value="vincular">Vincular Google</mat-option> }
+          @if (conta.metodos.length > 1) {
+            <mat-option value="remover-google">Desvincular Google</mat-option>
+            <mat-option value="remover-senha">Remover senha</mat-option>
+          }
+          @if (conta.canalEmailDisponivel && conta.metodos.length) {
+            @if (!conta.emailVerificado) { <mat-option value="verificar-email">Verificar e-mail</mat-option> }
+            <mat-option value="trocar-email">Trocar e-mail</mat-option>
+          }
+          <mat-option value="revogar">Revogar todas as sessões</mat-option>
+        </mat-select>
+      </mat-form-field>
+      @if (acao() && !google()) {
+        @if (conta.metodos.includes('SENHA') && acao() !== 'revogar' && acao() !== 'remover-senha') {
+          <mat-form-field appearance="outline"><mat-label>Senha atual</mat-label>
+            <input matInput type="password" name="senha" [(ngModel)]="senha" autocomplete="current-password" required />
+          </mat-form-field>
+        }
+        @if (acao() === 'senha') {
+          <mat-form-field appearance="outline"><mat-label>Nova senha</mat-label>
+            <input matInput type="password" name="senhaNova" [(ngModel)]="senhaNova" autocomplete="new-password" required />
+          </mat-form-field>
+          <mat-form-field appearance="outline"><mat-label>Repita a nova senha</mat-label>
+            <input matInput type="password" name="confirmacaoSenha" [(ngModel)]="confirmacaoSenha" autocomplete="new-password" required />
+          </mat-form-field>
+        }
+        @if (acao() === 'trocar-email') {
+          <mat-form-field appearance="outline"><mat-label>Novo e-mail</mat-label>
+            <input matInput type="email" name="email" [(ngModel)]="email" autocomplete="email" required email />
+          </mat-form-field>
+        }
+        <mat-checkbox name="confirmado" [ngModel]="confirmado()" (ngModelChange)="confirmado.set($event)">
+          Confirmo esta operação
+        </mat-checkbox>
+        <button mat-flat-button type="submit" [disabled]="enviando() || operacao.invalid || !confirmado()">
+          {{ enviando() ? 'Processando…' : 'Continuar' }}
+        </button>
+      }
+      @if (google()) {
+        <app-erp-google-button [desafio]="iniciarGoogle" [ocupado]="enviando()" (obtida)="recebeGoogle($event)" />
+        <button mat-button type="button" [disabled]="enviando()" (click)="selecionar('')">Cancelar</button>
+      }
+    </form>
+  }
+</app-section-card>

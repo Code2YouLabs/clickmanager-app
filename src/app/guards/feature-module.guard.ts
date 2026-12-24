@@ -14,12 +14,17 @@ export const featureModuleGuard: CanActivateFn = (route) => {
     return true;
   }
 
-  return featureService.carregar().pipe(
+  const gerenciado = featureKey === 'CLICKTV' || featureKey === 'LINKS';
+  return featureService.carregar(gerenciado).pipe(
     map(() => {
       if (featureService.isEnabled(featureKey)) {
         return true;
       }
 
+      if (gerenciado) {
+        toastr.info('Este módulo não está habilitado para sua empresa. Entre em contato com o suporte.');
+        return router.createUrlTree(['/dashboards/dashboard1']);
+      }
       toastr.info('Este módulo não está ativo no seu plano atual.');
       return router.createUrlTree(['/billing/pagamento'], {
         queryParams: { modulo: featureKey }

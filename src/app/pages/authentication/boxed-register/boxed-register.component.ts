@@ -1,4 +1,5 @@
-import { AfterViewInit, Component, ElementRef, OnInit, ViewChild } from '@angular/core';
+import { ErpGoogleButtonComponent, ProvaGoogleErp } from '../shared/erp-google-button.component';
+import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
 import {
   FormGroup,
@@ -14,42 +15,12 @@ import { ToastrService } from 'ngx-toastr';
 import { LandingEtapaFunil, LandingpagePublicService } from 'src/app/pages/theme-pages/landingpage/landingpage-public.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { TipoEmpresa } from 'src/app/models/empresa/tipo-empresa.enum';
-import { OnboardingV2RegisterResponse, resolveOnboardingV2RouteFromProgress } from 'src/app/pages/onboarding-v2/models/onboarding-v2.models';
+import { resolveOnboardingV2RouteFromProgress } from 'src/app/pages/onboarding-v2/models/onboarding-v2.models';
 import { OnboardingV2Service } from 'src/app/pages/onboarding-v2/services/onboarding-v2.service';
 import { OnboardingV2StateService } from 'src/app/pages/onboarding-v2/services/onboarding-v2-state.service';
-import { switchMap } from 'rxjs/operators';
-import { environment } from 'src/environments/environment';
+import { catchError, map, of, switchMap, throwError, timeout } from 'rxjs';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { focusInvalidAuthInput } from '../shared/auth-form-focus';
-
-declare global {
-  interface Window {
-    google?: {
-      accounts?: {
-        oauth2?: {
-          initTokenClient: (config: GoogleTokenClientConfig) => GoogleTokenClient;
-        };
-      };
-    };
-  }
-}
-
-type GoogleTokenClient = {
-  requestAccessToken: () => void;
-};
-
-type GoogleTokenClientConfig = {
-  client_id: string;
-  scope: string;
-  callback: (response: GoogleTokenResponse) => void;
-  prompt?: '' | 'consent' | 'select_account';
-};
-
-type GoogleTokenResponse = {
-  access_token?: string;
-  error?: string;
-  error_description?: string;
-};
 
 @Component({
   selector: 'app-boxed-register',
@@ -60,28 +31,34 @@ type GoogleTokenResponse = {
     FormsModule,
     ReactiveFormsModule,
     BrandingComponent,
+    ErpGoogleButtonComponent,
   ],
   templateUrl: './boxed-register.component.html',
   styleUrl: './boxed-register.component.scss',
 })
-export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
+export class AppBoxedRegisterComponent implements OnInit {
   private readonly landingSessionStorageKey = 'clickmanager:landing:session-id';
   private readonly landingStageStoragePrefix = 'clickmanager:landing:stage';
   private readonly pageTitle = 'Cadastro de Empresa';
   private sessionId = '';
   private readonly tipoEmpresa = TipoEmpresa.GRAFICA;
-  private googleTokenClient?: GoogleTokenClient;
+  protected readonly prepararGoogle = () => this.authService.desafioGoogle(true);
+  @ViewChild(ErpGoogleButtonComponent) private googleErp?: ErpGoogleButtonComponent;
   submitting = false;
   googleLoading = false;
   showPassword = false;
   showConfirmPassword = false;
   authError: string | null = null;
+  carregandoOferta = false;
+  diasGratuitos: number | null = null;
+  ofertaIndisponivel = false;
+  private revisaoOferta?: number;
   @ViewChild('authForm', { read: ElementRef }) authForm?: ElementRef<HTMLFormElement>;
   readonly confirmPasswordErrorMatcher: ErrorStateMatcher = {
     isErrorState: control => !!control && (control.touched || control.dirty) && (control.invalid || this.senhaDivergente),
   };
 
-  get busy(): boolean { return this.submitting || this.googleLoading; }
+  get busy(): boolean { return this.submitting || this.googleLoading || this.carregandoOferta || this.ofertaIndisponivel; }
 
   @ViewChild('registerCard', { read: ElementRef }) registerCard?: ElementRef<HTMLElement>;
 
@@ -97,11 +74,13 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     private authService: AuthService
   ) { }
 
+  protected get minimoSenha(): number { return 12; }
+
   form = new FormGroup({
     usuario: new FormGroup({
       nome: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
       email: new FormControl<string | null>('', [Validators.required, Validators.email]),
-      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
+      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(this.minimoSenha)]),
       confirmarSenha: new FormControl<string | null>('', [Validators.required]),
     }),
   });
@@ -109,16 +88,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
   ngOnInit(): void {
     this.sessionId = this.ensureSessionId();
     this.registrarEtapaFunil('FORMULARIO_VISUALIZADO');
-  }
-
-  ngAfterViewInit(): void {
-    if (!environment.googleClientId) {
-      return;
-    }
-
-    this.carregarGoogleScript()
-      .then(() => this.inicializarGoogleClient())
-      .catch(() => undefined);
+    this.carregarOferta(new URLSearchParams(window.location.search).has('revisao_trial'));
   }
 
   get usuario(): FormGroup {
@@ -199,6 +169,7 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     const emailUsuario = String(usuario.email || '').trim();
 
     const payload = {
+      ...(this.revisaoOferta !== undefined ? { revisaoOferta: this.revisaoOferta } : {}),
       empresa: {
         nome: this.nomeEmpresaProvisorio(nomeUsuario, emailUsuario),
         tipoEmpresa: this.tipoEmpresa,
@@ -214,19 +185,24 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     this.submitting = true;
     this.authError = null;
 
-    this.onboardingV2Service.registerEmpresa(payload).pipe(
-      switchMap((response) => this.autenticarAposCadastro(response, emailUsuario, usuario.senha!)),
-      switchMap(() => this.onboardingV2State.refreshProgress())
+    const cadastro = this.authService.cadastrarErp(payload);
+    cadastro.pipe(switchMap(() => this.destinoAposCadastro())
     ).subscribe({
-      next: response => {
+      next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
         this.resetFunilSession();
-        this.toastr.success('Conta criada. Complete a configuração inicial.');
+        this.toastr.success(destino === '/billing/pagamento'
+          ? 'Conta criada. Consulte as ofertas para liberar o acesso.'
+          : 'Conta criada. Complete a configuração inicial.');
         this.submitting = false;
-        this.router.navigateByUrl(resolveOnboardingV2RouteFromProgress(response));
+        this.router.navigateByUrl(destino);
       },
       error: err => {
         this.submitting = false;
+        if (err?.status === 409 && this.revisaoOferta !== undefined) {
+          this.recarregarOferta();
+          return;
+        }
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
         this.authError = 'Erro ao concluir cadastro: ' + msg;
         this.toastr.error(this.authError);
@@ -234,119 +210,64 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     });
   }
 
-  handleGoogleClick(): void {
-    if (this.submitting || this.googleLoading) {
-      return;
-    }
-
-    if (!environment.googleClientId) {
-      this.toastr.warning('Configure o Google Client ID para habilitar esse cadastro.');
-      return;
-    }
-
-    this.googleLoading = true;
-    this.authError = null;
-
-    this.carregarGoogleScript()
-      .then(() => {
-        this.inicializarGoogleClient();
-
-        if (!this.googleTokenClient) {
-          throw new Error('Google Identity Services não carregou.');
-        }
-
-        this.googleTokenClient.requestAccessToken();
-        this.googleLoading = false;
-      })
-      .catch(() => {
-        this.googleLoading = false;
-        this.authError = 'Não foi possível abrir o login do Google.';
-        this.toastr.error(this.authError);
-      });
+  recarregarOferta(): void {
+    this.authError = 'Confira as condições atuais antes de continuar o cadastro.';
+    this.carregarOferta(true);
   }
 
-  private inicializarGoogleClient(): void {
-    if (!environment.googleClientId || !window.google?.accounts?.oauth2 || this.googleTokenClient) {
-      return;
-    }
-
-    this.googleTokenClient = window.google.accounts.oauth2.initTokenClient({
-      client_id: environment.googleClientId,
-      scope: 'openid email profile',
-      prompt: 'select_account',
-      callback: (response) => this.handleGoogleTokenResponse(response),
-    });
-  }
-
-  private carregarGoogleScript(): Promise<void> {
-    if (window.google?.accounts?.oauth2) {
-      return Promise.resolve();
-    }
-
-    const existingScript = document.getElementById('google-identity-services');
-    if (existingScript) {
-      return new Promise((resolve, reject) => {
-        const timeout = window.setTimeout(() => reject(), 5000);
-        const resolveWhenReady = () => {
-          window.clearTimeout(timeout);
-          resolve();
-        };
-
-        if (window.google?.accounts?.oauth2) {
-          resolveWhenReady();
+  private carregarOferta(exigirVinculo: boolean): void {
+    this.carregandoOferta = true;
+    this.ofertaIndisponivel = false;
+    this.diasGratuitos = null;
+    this.revisaoOferta = undefined;
+    this.onboardingV2Service.ofertaExperimentacao().pipe(timeout(8000)).subscribe({
+      next: oferta => {
+        this.carregandoOferta = false;
+        if (!oferta.cadastroIntegrado || !Number.isSafeInteger(oferta.revisao)) {
+          this.ofertaIndisponivel = exigirVinculo;
           return;
         }
-
-        existingScript.addEventListener('load', resolveWhenReady, { once: true });
-        existingScript.addEventListener('error', () => {
-          window.clearTimeout(timeout);
-          reject();
-        }, { once: true });
-      });
-    }
-
-    return new Promise((resolve, reject) => {
-      const script = document.createElement('script');
-      script.id = 'google-identity-services';
-      script.src = 'https://accounts.google.com/gsi/client';
-      script.async = true;
-      script.defer = true;
-      script.onload = () => resolve();
-      script.onerror = () => reject();
-      document.head.appendChild(script);
+        this.revisaoOferta = oferta.revisao;
+        this.diasGratuitos = oferta.habilitada ? oferta.diasGratuitos : null;
+      },
+      error: () => {
+        this.carregandoOferta = false;
+        this.ofertaIndisponivel = exigirVinculo;
+      },
     });
   }
 
-  private handleGoogleTokenResponse(response: GoogleTokenResponse): void {
-    const accessToken = response?.access_token;
-
-    if (response?.error || !accessToken || this.submitting) {
-      this.googleLoading = false;
-      if (response?.error) {
-        this.authError = 'Não foi possível entrar com Google.';
-        this.toastr.error(this.authError);
-      }
-      return;
-    }
-
+  protected cadastrarGoogle(prova: ProvaGoogleErp): void {
+    if (this.submitting) return;
     this.submitting = true;
     this.googleLoading = true;
-
-    this.onboardingV2Service.registerEmpresaGoogle({ accessToken }).pipe(
-      switchMap((registerResponse) => this.autenticarAposCadastroGoogle(registerResponse)),
-      switchMap(() => this.onboardingV2State.refreshProgress())
+    this.authError = null;
+    const revisao = this.revisaoOferta === undefined ? {} : { revisaoOferta: this.revisaoOferta };
+    const cadastro = this.authService.cadastrarErp({
+      ...revisao,
+      empresa: { nome: 'Minha empresa', tipoEmpresa: this.tipoEmpresa },
+      usuario: { nome: this.form.value.usuario?.nome?.trim() || 'Responsável' },
+    }, prova);
+    cadastro.pipe(switchMap(() => this.destinoAposCadastro())
     ).subscribe({
-      next: progress => {
+      next: destino => {
         this.registrarEtapaFunil('FORMULARIO_CONCLUIDO');
         this.resetFunilSession();
-        this.toastr.success('Conta criada. Complete a configuração inicial.');
+        this.toastr.success(destino === '/billing/pagamento'
+          ? 'Conta criada. Consulte as ofertas para liberar o acesso.'
+          : 'Conta criada. Complete a configuração inicial.');
         this.submitting = false;
         this.googleLoading = false;
-        this.router.navigateByUrl(resolveOnboardingV2RouteFromProgress(progress));
+        this.router.navigateByUrl(destino);
       },
       error: err => {
         this.submitting = false;
         this.googleLoading = false;
+        this.googleErp?.renovar();
+        if (err?.status === 409 && this.revisaoOferta !== undefined) {
+          this.recarregarOferta();
+          return;
+        }
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
         this.authError = 'Erro ao entrar com Google: ' + msg;
         this.toastr.error(this.authError);
@@ -354,32 +275,11 @@ export class AppBoxedRegisterComponent implements OnInit, AfterViewInit {
     });
   }
 
-  private autenticarAposCadastro(
-    response: OnboardingV2RegisterResponse,
-    username: string,
-    senha: string
-  ) {
-    if (response?.accessToken && response?.refreshToken) {
-      return this.authService.autenticarComTokens({
-        accessToken: response.accessToken,
-        refreshToken: response.refreshToken,
-        tokenType: response.tokenType ?? undefined,
-      });
-    }
-
-    return this.authService.login(username, senha);
-  }
-
-  private autenticarAposCadastroGoogle(response: OnboardingV2RegisterResponse) {
-    if (response?.accessToken && response?.refreshToken) {
-      return this.authService.autenticarComTokens({
-        accessToken: response.accessToken,
-        refreshToken: response.refreshToken,
-        tokenType: response.tokenType ?? undefined,
-      });
-    }
-
-    throw new Error('O backend não retornou os tokens de acesso do Google.');
+  private destinoAposCadastro() {
+    return this.onboardingV2State.refreshProgress().pipe(
+      map(resolveOnboardingV2RouteFromProgress),
+      catchError(erro => erro?.status === 402 ? of('/billing/pagamento') : throwError(() => erro)),
+    );
   }
 
   private nomeEmpresaProvisorio(nomeUsuario: string, emailUsuario: string): string {

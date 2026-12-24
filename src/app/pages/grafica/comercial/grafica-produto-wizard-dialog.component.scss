@@ -257,7 +257,7 @@
     .wizard-stepper ::ng-deep .mat-horizontal-stepper-header::before,
     .wizard-stepper ::ng-deep .mat-horizontal-stepper-header::after { top: 20px; }
     .wizard-stepper ::ng-deep .mat-step-label { min-width: 0; padding-top: 8px; white-space: nowrap; overflow-wrap: normal; font-size: 12px; }
-    .wizard-stepper ::ng-deep .mat-step-text-label { white-space: nowrap; overflow: visible; }
+    .wizard-stepper ::ng-deep .mat-step-text-label { white-space: nowrap; overflow: visible; line-height: 18px; }
     .step-inner, .price-step, .services-step, .review-step { padding: 0; min-width: 0; }
     .price-shell, .services-shell, .review-shell { width: 100%; min-width: 0; }
     .price-shell, .price-config-grid { gap: 10px; }
@@ -324,7 +324,8 @@
         .measure-entry-panel { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); align-items: end; }
         .measure-entry-panel h3 { grid-column: 1 / -1; }
         .price-inputs { display: contents; }
-        .price-inputs > app-input-numerico { align-self: start; }
+        .price-inputs > app-input-numerico { align-self: start; min-width: 0; }
+        .price-inputs ::ng-deep .mat-mdc-form-field-infix { width: auto; }
         .price-inputs > :last-child:nth-child(3) { grid-column: 1; }
         .measure-entry-panel > button { grid-column: 2; width: 100%; min-width: 0; }
         .measure-area-rate { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 4px 8px; font-size: 13px; line-height: 20px; }

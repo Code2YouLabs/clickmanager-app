@@ -53,6 +53,7 @@ import { SiteBannerService } from '../../services/site-banner.service';
 })
 export class ListarBannersComponent implements OnInit, OnDestroy {
   private readonly destroy$ = new Subject<void>();
+  private requestSeq = 0;
   erro: string | null = null;
   semPermissao = false;
   readonly colunasMobile: DataTableColumn<SiteBannerResponse>[] = [{ key: 'titulo', label: 'Banner' }];
@@ -108,6 +109,7 @@ export class ListarBannersComponent implements OnInit, OnDestroy {
   }
 
   carregarBanners(): void {
+    const requestId = ++this.requestSeq;
     this.carregando = true;
     this.erro = null;
     this.semPermissao = false;
@@ -120,6 +122,9 @@ export class ListarBannersComponent implements OnInit, OnDestroy {
       }).pipe(takeUntil(this.destroy$))
       .subscribe({
         next: (response) => {
+          if (requestId !== this.requestSeq) {
+            return;
+          }
           if (Array.isArray(response)) {
             this.banners = response;
             this.totalBanners = response.length;
@@ -131,9 +136,12 @@ export class ListarBannersComponent implements OnInit, OnDestroy {
           this.carregando = false;
         },
         error: (error) => {
+          if (requestId !== this.requestSeq) {
+            return;
+          }
           this.carregando = false;
           this.semPermissao = error?.status === 403;
-          this.erro = this.semPermissao ? null : 'Não foi possível carregar os banners do site.';
+          this.erro = this.semPermissao ? null : (error?.userMessage || 'Não foi possível carregar os banners do site.');
           this.toastr.error('Não foi possível carregar os banners do site.');
         },
       });

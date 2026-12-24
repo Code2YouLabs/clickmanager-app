@@ -45,31 +45,42 @@ describe('Meu perfil — fundação mobile', () => {
     viewport = new BehaviorSubject({ matches: true, breakpoints: {} }); params = new BehaviorSubject(convertToParamMap({})); user = new BehaviorSubject(usuario);
     account = jasmine.createSpyObj('AccountSettingService', ['buscarUsuarioPorId', 'atualizarDadosUsuario', 'buscarEndereco']); account.buscarUsuarioPorId.and.returnValue(of(usuario)); account.atualizarDadosUsuario.and.returnValue(of(undefined)); account.buscarEndereco.and.returnValue(of({ logradouro: 'Rua B', bairro: 'Centro', localidade: 'São Paulo', uf: 'SP' }));
     notifications = jasmine.createSpyObj('NotificacaoService', ['listar$', 'buscarPorId$', 'marcarComoLida$', 'marcarTodasComoLidas$', 'enviar$']); notifications.listar$.and.returnValue(of({ itens: [aviso], naoLidas: 2 })); notifications.buscarPorId$.and.returnValue(of(aviso)); notifications.marcarComoLida$.and.returnValue(of(undefined)); notifications.marcarTodasComoLidas$.and.returnValue(of(undefined)); notifications.enviar$.and.returnValue(of({ destinatariosCriados: 2, notificacoesCriadas: 1 }));
-    auth = { usuario$: user, temAlgumaPermissao: jasmine.createSpy().and.returnValue(true), temPermissao: () => true, getTipoEmpresa: () => TipoEmpresa.GRAFICA, carregarUsuarioCompleto: jasmine.createSpy(), getOnboardingRouteForUsuario: jasmine.createSpy().and.returnValue('/onboarding') };
+    auth = { usuario$: user, getJwtId: () => 8, temAlgumaPermissao: jasmine.createSpy().and.returnValue(true), temPermissao: () => true, getTipoEmpresa: () => TipoEmpresa.GRAFICA, carregarUsuarioCompleto: jasmine.createSpy(), getOnboardingRouteForUsuario: jasmine.createSpy().and.returnValue('/onboarding') };
     toastr = jasmine.createSpyObj('ToastrService', ['success', 'warning', 'error']);
     TestBed.configureTestingModule({ imports: [AppAccountSettingComponent, NoopAnimationsModule, TablerIconsModule.pick(TablerIcons)], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { paramMap: convertToParamMap({ id: '7' }) } } }, { provide: BreakpointObserver, useValue: { observe: () => viewport } }, { provide: AuthService, useValue: auth }, { provide: AccountSettingService, useValue: account }, { provide: NotificacaoService, useValue: notifications }, { provide: UsuarioService, useValue: { listar: () => of({ content: [usuario] }) } }, { provide: ToastrService, useValue: toastr }] });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true); navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
   });
   afterEach(async () => { TestBed.inject(MatDialog).closeAll(); if (fixture) { await fixture.whenStable(); fixture.destroy(); } TestBed.inject(OverlayContainer).ngOnDestroy(); });
 
-  it('usa PageCard, seletor global, quatro seções e um rodapé sem perder controles ao recolher ou mudar de aba', async () => {
-    await create(); expect(root().querySelector('app-page-card')).not.toBeNull(); expect(root().querySelector('mat-tab-group')).toBeNull(); expect(root().querySelectorAll('app-section-card').length).toBe(4); expect(root().querySelectorAll('app-mobile-total-bar').length).toBe(1);
-    const nome = root().querySelector('[formControlName="nome"]'); component().form.get('nome')!.setValue('Nome editado'); component().expandirSecao('senha', true); await settle();
+  it('usa PageCard, seletor global, três seções e um rodapé sem perder controles ao recolher ou mudar de aba', async () => {
+    await create(); expect(root().querySelector('app-page-card')).not.toBeNull(); expect(root().querySelector('mat-tab-group')).toBeNull(); expect(root().querySelectorAll('app-section-card').length).toBe(3); expect(root().querySelectorAll('app-mobile-total-bar').length).toBe(1);
+    const nome = root().querySelector('[formControlName="nome"]'); component().form.get('nome')!.setValue('Nome editado'); component().expandirSecao('foto', true); await settle();
     expect(root().querySelector('[formControlName="nome"]')).toBe(nome); expect(root().querySelectorAll('.section-card__toggle[aria-expanded="true"]').length).toBe(1);
     component().selecionarAbaMobile('preferencias'); await settle(); expect(root().querySelector('app-mobile-total-bar')).toBeNull(); component().selecionarAbaMobile('conta'); await settle(); expect(component().form.get('nome')!.value).toBe('Nome editado'); expect(component().form.get('email')!.disabled).toBeTrue();
   });
-  it('revela a seção inválida, preserva confirmação de senha e envia o mesmo FormData com submit nativo', async () => {
-    await create(); component().salvarMobile(); await settle(); expect(component().mobileSection).toBe('senha'); expect(account.atualizarDadosUsuario).not.toHaveBeenCalled();
-    component().form.patchValue({ senhaAtual: 'atual', novaSenha: 'nova', confirmarNovaSenha: 'diferente' }); component().salvarMobile(); expect(toastr.error).toHaveBeenCalledWith('As novas senhas não conferem.');
-    component().form.patchValue({ confirmarNovaSenha: 'nova' });
+  it('revela a seção inválida e envia somente dados de perfil com submit nativo', async () => {
+    await create();
+    component().form.get('enderecoRequest.cep')!.setValue('');
+    component().salvarMobile();
+    await settle();
+    expect(component().mobileSection).toBe('endereco');
+    expect(account.atualizarDadosUsuario).not.toHaveBeenCalled();
+    component().form.get('enderecoRequest.cep')!.setValue('30000000');
     root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
-    const [id, payload] = account.atualizarDadosUsuario.calls.mostRecent().args; expect(id).toBe('7'); expect(payload.get('nome')).toBe(usuario.nome); expect(payload.get('email')).toBe(usuario.email); expect(payload.get('enderecoRequest.cep')).toBe('30000000'); expect(payload.get('senhaAtual')).toBe('atual'); expect(payload.get('novaSenha')).toBe('nova'); expect(auth.carregarUsuarioCompleto).toHaveBeenCalled(); expect(component().form.get('senhaAtual')!.value).toBe('');
+    const [id, payload] = account.atualizarDadosUsuario.calls.mostRecent().args;
+    expect(id).toBe('7');
+    expect(payload.get('nome')).toBe(usuario.nome);
+    expect(payload.get('email')).toBe(usuario.email);
+    expect(payload.get('enderecoRequest.cep')).toBe('30000000');
+    expect(payload.has('senhaAtual')).toBeFalse();
+    expect(payload.has('novaSenha')).toBeFalse();
+    expect(auth.carregarUsuarioCompleto).toHaveBeenCalled();
   });
   it('bloqueia reenvio mobile e mantém edições após erro', async () => {
-    const pending = new Subject(); account.atualizarDadosUsuario.and.returnValue(pending); await create(); component().form.patchValue({ senhaAtual: 'atual', nome: 'Edição' }); component().salvarMobile(); component().salvarMobile(); await settle(); expect(account.atualizarDadosUsuario).toHaveBeenCalledTimes(1); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue(); pending.error({}); await settle(); expect(component().salvando).toBeFalse(); expect(component().form.get('nome')!.value).toBe('Edição');
+    const pending = new Subject(); account.atualizarDadosUsuario.and.returnValue(pending); await create(); component().form.patchValue({ nome: 'Edição' }); component().salvarMobile(); component().salvarMobile(); await settle(); expect(account.atualizarDadosUsuario).toHaveBeenCalledTimes(1); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue(); pending.error({}); await settle(); expect(component().salvando).toBeFalse(); expect(component().form.get('nome')!.value).toBe('Edição');
   });
   it('preserva cancelamento, foto, CEP e acesso ao onboarding', async () => {
-    await create(); component().form.patchValue({ nome: 'Alterado', senhaAtual: 'atual' }); component().cancelar(); expect(component().form.get('nome')!.value).toBe(usuario.nome); expect(component().form.get('senhaAtual')!.value).toBe(''); component().buscarEnderecoPorCep(); expect(account.buscarEndereco).toHaveBeenCalledWith('30000000'); expect(component().form.get('enderecoRequest.cidade')!.value).toBe('São Paulo');
+    await create(); component().form.patchValue({ nome: 'Alterado' }); component().cancelar(); expect(component().form.get('nome')!.value).toBe(usuario.nome); component().buscarEnderecoPorCep(); expect(account.buscarEndereco).toHaveBeenCalledWith('30000000'); expect(component().form.get('enderecoRequest.cidade')!.value).toBe('São Paulo');
     const blob = new Blob(['foto'], { type: 'image/jpeg' }); spyOn(ImagemUtil, 'processarImagemSelecionada').and.resolveTo({ preview: 'data:image/jpeg;base64,abc', blob }); component().onFileSelected({ target: { files: [new File([blob], 'foto.jpg')] } } as any); await settle(); expect(component().imagemBlob).not.toBeNull(); component().resetarImagem(root().querySelector('input[type="file"]')!); expect(component().imagemBlob).toBeNull();
     component().selecionarAbaMobile('preferencias'); await settle(); Array.from(root().querySelectorAll<HTMLButtonElement>('app-section-card button')).find(button => button.textContent?.trim() === 'Abrir onboarding')!.click(); expect(navigate).toHaveBeenCalledWith(['/onboarding'], { queryParams: { reabrir: '1' } });
     user.next({ ...usuario, proprietario: false }); await settle(); expect(root().textContent).toContain('Disponível apenas para o proprietário.');
@@ -101,7 +112,7 @@ describe('Meu perfil — fundação mobile', () => {
   });
   it('desktop conserva abas, controles, submit e modal de envio original', async () => {
     viewport.next({ matches: false, breakpoints: {} }); await create();
-    component().form.patchValue({ senhaAtual: 'atual' }); root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+    root().querySelector('form')!.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
     expect(account.atualizarDadosUsuario.calls.mostRecent().args[1].get('nome')).toBe(usuario.nome);
     params.next(convertToParamMap({ tab: 'notificacoes' })); await settle(); expect(root().querySelector('.notifications-shell')).not.toBeNull();
     inbox().abrirDialogEnvio(); await settle(); expect(document.querySelector('.mobile-side-panel')).toBeNull();
@@ -125,7 +136,7 @@ describe('Meu perfil — fundação mobile', () => {
         expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(width); expect(doc.querySelector('mat-tab-group')).toBeNull(); expect(doc.querySelectorAll('mat-button-toggle').length).toBe(3);
         for (const toggle of Array.from(doc.querySelectorAll('mat-button-toggle'))) { const label = toggle.querySelector('.mat-button-toggle-label-content span')!; expect(label.getBoundingClientRect().width).toBeLessThanOrEqual(toggle.getBoundingClientRect().width - 8); }
         const bar = doc.querySelector('.mobile-total-bar'); if (bar) expect(bar.getBoundingClientRect().bottom).toBeLessThanOrEqual(820);
-        if (tab === 'conta') for (const section of ['endereco', 'foto', 'senha'] as const) { component().expandirSecao(section, true); await settle(); doc.body.replaceChildren(root().cloneNode(true)); expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(width); }
+        if (tab === 'conta') for (const section of ['endereco', 'foto'] as const) { component().expandirSecao(section, true); await settle(); doc.body.replaceChildren(root().cloneNode(true)); expect(doc.documentElement.scrollWidth).toBeLessThanOrEqual(width); }
       } else { expect(doc.querySelectorAll('[role="tab"]').length).toBe(3); expect(doc.querySelector('app-page-card')).toBeNull(); expect(doc.querySelector('app-mobile-total-bar')).toBeNull(); if (tab === 'notificacoes') expect(doc.querySelector('.notifications-shell')).not.toBeNull(); }
     } finally { frame.remove(); }
   });

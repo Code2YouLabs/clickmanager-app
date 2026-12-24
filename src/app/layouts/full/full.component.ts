@@ -1,15 +1,16 @@
+import { ClickWhatsAppService } from 'src/app/pages/clickwhatsapp/clickwhatsapp.service';
 import { buildGraficaMobileBottomNav, MobileBottomNavItem } from './mobile-bottom-navigation';
 import { A11yModule } from '@angular/cdk/a11y';
 import { TranslateModule } from '@ngx-translate/core';
 import { buildMobileMoreNavigation, MobileNavGroup, mobileNavItemId, mobileNavItemKey } from './mobile-navigation';
 import { BreakpointObserver, MediaMatcher } from '@angular/cdk/layout';
 import { Component, ElementRef, Inject, OnDestroy, OnInit, ViewChild, ViewEncapsulation, effect, signal } from '@angular/core';
-import { Subscription } from 'rxjs';
+import { EMPTY, fromEvent, merge, Subscription, timer } from 'rxjs';
 import { MatSidenav, MatSidenavContent } from '@angular/material/sidenav';
 import { MatDialog } from '@angular/material/dialog';
 import { CoreService } from 'src/app/services/core.service';
 import { AppSettings } from 'src/app/config';
-import { distinctUntilChanged, filter, take } from 'rxjs/operators';
+import { catchError, distinctUntilChanged, exhaustMap, filter, map, switchMap, take } from 'rxjs/operators';
 import { NavigationEnd, Router } from '@angular/router';
 import { resolveMobilePageTitle } from './mobile-page-title';
 import { navItems } from './vertical/sidebar/sidebar-data';
@@ -174,6 +175,7 @@ export class FullComponent implements OnInit, OnDestroy {
     private configuracaoAplicativosService: ConfiguracaoAplicativosService,
     private featureFlagService: FeatureFlagService,
     private primeiroPedidoBoasVindas: PrimeiroPedidoBoasVindasService,
+    private clickWhatsApp: ClickWhatsAppService,
   ) {
     effect(() => {
       this.atualizarLinksEmpresa(this.configuracaoAplicativosService.configuracao());
@@ -221,6 +223,9 @@ export class FullComponent implements OnInit, OnDestroy {
       });
   }
 
+  private atualizacaoModulos?: Subscription;
+  private clickWhatsAppVisivel = false;
+
   ngOnInit(): void {
     this.aplicarConfiguracaoPorTipoEmpresa(this.tipoEmpresaAtual);
     this.userSubscription = this.authService.usuario$
@@ -264,6 +269,20 @@ export class FullComponent implements OnInit, OnDestroy {
         }
       });
 
+    this.atualizacaoModulos = this.authService.usuario$.pipe(
+      map(usuario => usuario?.id ? usuario.empresa?.id : null),
+      distinctUntilChanged(),
+      switchMap(empresa => {
+        this.atualizarClickWhatsApp(false, false);
+        if (!empresa) return EMPTY;
+        return merge(timer(0, 5000), fromEvent(window, 'focus')).pipe(
+          filter(evento => !document.hidden && (evento === 0 || typeof evento !== 'number' ||
+            this.clickWhatsAppVisivel || this.router.url.startsWith('/page/clickwhatsapp') || evento % 6 === 0)),
+          exhaustMap(() => this.clickWhatsApp.visibilidade().pipe(catchError(() => EMPTY))),
+        );
+      }),
+    ).subscribe(({ visivel }) => this.atualizarClickWhatsApp(visivel, true));
+
     this.currentRoute = this.router.url;
     this.currentPageTitle = this.resolveCurrentPageTitle(this.currentRoute);
   }
@@ -274,8 +293,21 @@ export class FullComponent implements OnInit, OnDestroy {
     this.layoutChangesSubscription.unsubscribe();
     this.navigationSubscription.unsubscribe();
     this.featureLoadSubscription.unsubscribe();
+    this.atualizacaoModulos?.unsubscribe();
     this.userSubscription.unsubscribe();
     this.primeiroPedidoBoasVindas.reset();
+  }
+
+  private atualizarClickWhatsApp(visivel: boolean, confirmou: boolean): void {
+    this.clickWhatsAppVisivel = visivel;
+    const usuario = this.usuarioLogado;
+    if (!usuario) return;
+    const permissoes = (usuario.perfil?.permissoes || []).map(p => p.chave);
+    this.navItemsFiltrados = this.filtrarMenus(navItems, permissoes, this.tipoEmpresaAtual, this.versaoCatalogoAtual, usuario);
+    this.updateMobileMoreNavigation();
+    if (confirmou && !visivel && this.router.url.startsWith('/page/clickwhatsapp')) {
+      void this.router.navigateByUrl(this.authService.getDefaultRouteForUsuario());
+    }
   }
 
   filtrarMenus(
@@ -290,7 +322,8 @@ export class FullComponent implements OnInit, OnDestroy {
       tipoEmpresa,
       versaoCatalogo,
       usuario,
-      isFeatureEnabled: (featureKey) => this.featureFlagService.isEnabled(featureKey),
+      isFeatureEnabled: (featureKey) => featureKey === 'CLICKWHATSAPP'
+        ? this.clickWhatsAppVisivel : this.featureFlagService.isEnabled(featureKey),
     });
   }
   

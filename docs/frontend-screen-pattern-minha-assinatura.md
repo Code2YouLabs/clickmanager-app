@@ -304,3 +304,13 @@ Resultado: `610 SUCCESS`.
 Resultado: sucesso. Permanecem avisos preexistentes fora do escopo desta tela, incluindo avisos de Sass/Material, dependências CommonJS e importações/optional chains em componentes compartilhados ou telas não alteradas nesta etapa.
 
 Validação visual: pendente de revisão manual pelo responsável do produto.
+
+## Jornada comercial integrada
+
+Quando `/api/assinaturas/checkout/modo` habilita a jornada, **Minha assinatura** consulta o histórico do núcleo. A tela mostra a situação e as origens da cobertura, a experimentação, as contratações e as compras. A cobertura legada sem snapshot mantém sua origem. O plano contratado vem do snapshot. A renovação abre o catálogo vigente através de **Consultar ofertas**.
+
+O checkout mostra a cotação do Backend antes do aceite. A chave do aceite fica estável na sessão enquanto o resultado da tentativa é incerto. A consulta de resultado usa a referência exata da compra. A tela de confirmação só representa um pagamento ou uma isenção confirmados, ou a mensagem explícita do checkout legado para assinatura já regularizada. Digitar a URL da confirmação não renderiza uma compra fictícia.
+
+O cadastro por formulário ou Google lê a oferta pública e envia a revisão exibida. Uma divergência recarrega os termos antes de nova tentativa. Se a conta for criada sem cobertura e o onboarding retornar 402, o App abre as ofertas de regularização. O banner de validade conserva a implementação e usa os estados recebidos pelo contrato existente.
+
+O procedimento de ambiente isolado e os gates financeiros estão no guia `docs/platform/assinaturas/jornada-comercial-recorte-1-2-3.md` do Backend.

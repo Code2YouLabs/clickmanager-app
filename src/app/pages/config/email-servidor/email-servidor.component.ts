@@ -15,7 +15,7 @@ import { InputPasswordComponent } from 'src/app/components/inputs/input-password
 import { PageCardAction, PageCardComponent } from 'src/app/components/page-card/page-card.component';
 import { PageFormState } from 'src/app/components/page-card/page-form-state';
 import { SectionCardComponent } from 'src/app/components/section-card/section-card.component';
-import { EmailServidorConfig, EmailServidorService, EmailServidorTesteRequest } from './email-servidor.service';
+import { EmailServidorConfig, EmailServidorConfigRequest, EmailServidorService, EmailServidorTesteRequest } from './email-servidor.service';
 import { ToastrService } from 'ngx-toastr';
 import { MatDialog } from '@angular/material/dialog';
 import { EmailServidorTesteDialogComponent } from './email-servidor-teste-dialog.component';
@@ -45,6 +45,8 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
   readonly mensagemPadraoTeste = 'E-mail de teste do servidor de e-mail do ClickManager. Se você recebeu esta mensagem, sua configuração está funcionando.';
 
   form!: FormGroup;
+  senhaConfigurada = false;
+  private conexaoSalva: EmailServidorConfig | null = null;
   formState!: PageFormState;
   carregando = false;
   salvando = false;
@@ -74,6 +76,8 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
       remetente: ['', [Validators.required, Validators.email]],
       usarSsl: [true],
     });
+    this.form.valueChanges.pipe(takeUntil(this.destroy$))
+      .subscribe(() => this.validarObrigatoriedadeSenha());
     this.formState = new PageFormState(() => this.form);
     this.formState.begin('edit');
     this.usuarioSub = this.authService.usuario$.subscribe((usuario) => {
@@ -117,7 +121,8 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
 
     this.salvando = true;
     this.emailService.atualizar(this.buildConfig()).pipe(finalize(() => this.salvando = false)).subscribe({
-      next: () => {
+      next: (config) => {
+        this.atualizarEstadoSenha(config);
         this.form.markAsPristine();
         this.formState.loaded();
         this.toastr.success('Configuração de e-mail salva');
@@ -163,8 +168,10 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
       next: (cfg) => {
         this.carregando = false;
         if (cfg) {
-          this.form.patchValue(cfg, { emitEvent: false });
+          const { id, host, porta, usuario, remetente, usarSsl } = cfg;
+          this.form.patchValue({ id, host, porta, usuario, remetente, usarSsl }, { emitEvent: false });
         }
+        this.atualizarEstadoSenha(cfg);
         this.form.markAsPristine();
         this.formState.loaded();
       },
@@ -204,18 +211,7 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
       return;
     }
 
-    const config = this.buildConfig();
-    const payload: EmailServidorTesteRequest = {
-      emailDestino: result.emailDestino,
-      mensagem: result.mensagem,
-      host: config.host,
-      porta: config.porta,
-      usuario: config.usuario,
-      senha: config.senha,
-      remetente: config.remetente,
-      usarSsl: config.usarSsl,
-      id: config.id,
-    };
+    const payload: EmailServidorTesteRequest = { ...this.buildConfig(), ...result };
 
     this.testando = true;
     this.emailService.testarEnvio(payload).pipe(finalize(() => this.testando = false)).subscribe({
@@ -226,17 +222,44 @@ export class EmailServidorComponent implements OnInit, OnDestroy {
     });
   }
 
-  private buildConfig(): EmailServidorConfig {
+  private buildConfig(): EmailServidorConfigRequest {
     const raw = this.form.getRawValue();
     return {
       id: raw.id ?? undefined,
       host: raw.host,
       porta: Number(raw.porta),
       usuario: raw.usuario,
-      senha: raw.senha,
+      ...(raw.senha ? { senha: raw.senha } : {}),
       remetente: raw.remetente,
       usarSsl: !!raw.usarSsl,
     };
+  }
+
+  private atualizarEstadoSenha(config: EmailServidorConfig | null): void {
+    this.conexaoSalva = config;
+    this.senhaConfigurada = config?.senhaConfigurada === true;
+    this.senhaControl.reset('', { emitEvent: false });
+    this.validarObrigatoriedadeSenha();
+  }
+
+  get conexaoAlterada(): boolean {
+    if (!this.conexaoSalva) {
+      return false;
+    }
+    const { host, porta, usuario, usarSsl } = this.buildConfig();
+    return host.trim().toLowerCase() !== this.conexaoSalva.host.trim().toLowerCase()
+      || Number(porta) !== this.conexaoSalva.porta
+      || usuario.trim() !== this.conexaoSalva.usuario.trim()
+      || usarSsl !== this.conexaoSalva.usarSsl;
+  }
+
+  get senhaObrigatoria(): boolean {
+    return !this.senhaConfigurada || this.conexaoAlterada;
+  }
+
+  private validarObrigatoriedadeSenha(): void {
+    this.senhaControl.setValidators(this.senhaObrigatoria ? [Validators.required, Validators.pattern(/\S/)] : null);
+    this.senhaControl.updateValueAndValidity({ emitEvent: false });
   }
 
   private exibirErro(err: any, fallback: string): void {

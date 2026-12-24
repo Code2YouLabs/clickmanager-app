@@ -87,6 +87,27 @@ describe('ClickWhatsApp', () => {
     await estabilizar();
   }
 
+  it('atualiza concessão e revogação no mesmo login, inclusive quando estava desabilitado', fakeAsync(() => {
+    const direito = { ...config.direito, uso: { origem: 'ADMINISTRATIVA' as const, concedido: false, gestaoAdministrativa: true } };
+    fixture.detectChanges();
+    http.expectOne(base + '/configuracao').flush({ ...config, direito });
+    flushMicrotasks();
+    expect(page.direitoAtivo).toBeFalse();
+
+    tick(5000);
+    const ativo = { ...config, direito: { ...direito, uso: { ...direito.uso, concedido: true } }, conexao: null, provisionamento: null };
+    http.expectOne(base + '/configuracao').flush(ativo);
+    flushMicrotasks();
+    expect(page.direitoAtivo).toBeTrue();
+
+    tick(30000);
+    http.expectOne(base + '/configuracao').flush({ ...ativo, direito });
+    flushMicrotasks();
+    expect(page.direitoAtivo).toBeFalse();
+    expect(page.podeEnviar).toBeFalse();
+    fixture.destroy();
+  }));
+
   it('ignora proprietário para ações e trata estado desconhecido sem executar efeitos', async () => {
     await iniciar({ ...config, acoesPermitidas: Object.fromEntries(Object.keys(config.acoesPermitidas).map(k => [k, false])) as unknown as Configuracao['acoesPermitidas'] });
     expect(fixture.nativeElement.textContent).toContain('Conexão não confirmada');

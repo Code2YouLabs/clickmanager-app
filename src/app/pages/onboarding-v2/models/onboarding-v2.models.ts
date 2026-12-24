@@ -67,6 +67,7 @@ export type OnboardingProgress = {
 export type OnboardingV2Summary = OnboardingProgress;
 
 export type OnboardingV2RegisterRequest = {
+  revisaoOferta?: number;
   empresa: {
     nome: string;
     telefone?: string | null;
@@ -96,6 +97,8 @@ export type OnboardingV2RegisterRequest = {
 };
 
 export type OnboardingV2RegisterResponse = {
+  trialInicio?: string;
+  trialFim?: string;
   accessToken?: string | null;
   refreshToken?: string | null;
   tokenType?: string | null;
@@ -169,4 +172,11 @@ export function formatCentavosToBrl(valorBaseCentavos?: number | null): string |
     style: 'currency',
     currency: 'BRL',
   }).format(valorBaseCentavos / 100);
+}
+
+export interface OfertaExperimentacaoPublica {
+  habilitada: boolean;
+  diasGratuitos: number;
+  revisao: number;
+  cadastroIntegrado: boolean;
 }

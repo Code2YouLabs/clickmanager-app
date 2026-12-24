@@ -9,7 +9,7 @@ import * as TablerIcons from 'angular-tabler-icons/icons';
 import { ToastrService } from 'ngx-toastr';
 import { Subject, of, throwError } from 'rxjs';
 import { AuthService } from 'src/app/services/auth.service';
-import { BillingAccessResponse } from 'src/app/models/billing-access.model';
+import { BillingAccessResponse, HistoricoComercial } from 'src/app/models/billing-access.model';
 import { BillingService } from '../services/billing.service';
 import { BillingStateService } from '../services/billing-state.service';
 import { MinhaAssinaturaComponent } from './minha-assinatura.component';
@@ -30,37 +30,29 @@ describe('MinhaAssinaturaComponent', () => {
     expiresAt: '2026-10-03',
   };
 
-  const resumoBase = {
-    status: 'ATIVA',
-    planoNome: 'Pro',
-    planoCodigo: 'PRO',
-    periodicidade: 'MENSAL',
-    inicio: '2026-01-01',
-    fim: null,
-    emailCobranca: 'financeiro@clickmanager.com',
-    valor: 99.9,
-    moeda: 'BRL',
-    clienteDesde: '2025-01-10',
-    proximaCobrancaEm: '2026-10-03',
-    gateway: 'Mercado Pago',
-    beneficiosJson: '["Usuários ilimitados"]',
-    limitesJson: '{"Produtos":100}',
-    pagamentos: [
-      { id: 1, valor: 20, status: 'APROVADO', criadoEm: '2026-09-29', confirmadoEm: '2026-09-29', referenciaExterna: 'aprovado-recente', invoiceUrl: 'https://pago.example' },
-      { id: 2, valor: 10, status: 'PENDENTE', criadoEm: '2026-09-20', referenciaExterna: 'pendente-antigo', invoiceUrl: 'https://antigo.example' },
-      { id: 3, valor: 30, status: 'PENDENTE', criadoEm: '2026-09-28', referenciaExterna: 'pendente-recente', invoiceUrl: 'https://recente.example' },
-    ],
+  const historico: HistoricoComercial = {
+    compraPendente: null,
+    contratacoes: { itens: [], pagina: 0, temProxima: false },
+    pagamentos: { itens: [], pagina: 0, temProxima: false },
+    pagamentosLegados: {
+      itens: [{ id: 1, valor: 20, estado: 'APROVADO', criadoEm: '2026-09-29', confirmadoEm: '2026-09-29' }],
+      pagina: 0,
+      temProxima: false,
+    },
+    acesso: { estado: 'REGULAR', origens: ['EXPERIMENTACAO'], ultimoDiaRegular: null, ultimoDiaTolerado: null },
+    conciliacaoLegada: false,
+    experimentacao: { fase: 'ATUAL', inicio: '2026-10-01', fimExclusivo: '2026-10-21' },
   };
 
   beforeAll(() => registerLocaleData(localePt));
 
-  function setup(resumo: any = resumoBase): void {
+  function setup(dados = historico): void {
     usuario$ = new Subject<any>();
-    billingService = jasmine.createSpyObj<BillingService>('BillingService', ['resumoAssinatura', 'obterStatus']);
+    billingService = jasmine.createSpyObj<BillingService>('BillingService', ['historicoComercial', 'obterStatus']);
     billingState = jasmine.createSpyObj<BillingStateService>('BillingStateService', ['setFromResponse', 'formatDaysLabel']);
     toastr = jasmine.createSpyObj<ToastrService>('ToastrService', ['error']);
 
-    billingService.resumoAssinatura.and.returnValue(of(resumo));
+    billingService.historicoComercial.and.returnValue(of(dados));
     billingService.obterStatus.and.returnValue(of(access));
     billingState.formatDaysLabel.and.callFake((days?: number | null) => {
       if (typeof days !== 'number') return null;
@@ -105,7 +97,7 @@ describe('MinhaAssinaturaComponent', () => {
 
     expect(fixture.nativeElement.textContent).toContain('Acesso restrito');
     expect(fixture.nativeElement.textContent).toContain('Somente o proprietário pode visualizar os dados da assinatura.');
-    expect(billingService.resumoAssinatura).not.toHaveBeenCalled();
+    expect(billingService.historicoComercial).not.toHaveBeenCalled();
     expect(billingService.obterStatus).not.toHaveBeenCalled();
   });
 
@@ -115,17 +107,17 @@ describe('MinhaAssinaturaComponent', () => {
     emitUsuario(true);
     emitUsuario(true);
 
-    expect(billingService.resumoAssinatura).toHaveBeenCalledTimes(1);
+    expect(billingService.historicoComercial).toHaveBeenCalledTimes(1);
     expect(billingService.obterStatus).toHaveBeenCalledTimes(1);
     expect(billingState.setFromResponse).toHaveBeenCalledOnceWith(access);
     expect(fixture.nativeElement.textContent).toContain('Minha assinatura');
-    expect(fixture.nativeElement.textContent).toContain('Recursos do plano');
-    expect(fixture.nativeElement.textContent).toContain('Histórico de pagamentos');
+    expect(fixture.nativeElement.textContent).toContain('Experimentação');
+    expect(fixture.nativeElement.textContent).toContain('Pagamentos legados');
   });
 
   it('mostra erro com retry sem navegar automaticamente', () => {
     setup();
-    billingService.resumoAssinatura.and.returnValues(throwError(() => new Error('falha')), of(resumoBase));
+    billingService.historicoComercial.and.returnValues(throwError(() => new Error('falha')), of(historico));
 
     emitUsuario(true);
     expect(fixture.nativeElement.textContent).toContain('Não foi possível carregar a assinatura.');
@@ -134,44 +126,30 @@ describe('MinhaAssinaturaComponent', () => {
     component.carregarResumo();
     fixture.detectChanges();
 
-    expect(billingService.resumoAssinatura).toHaveBeenCalledTimes(2);
+    expect(billingService.historicoComercial).toHaveBeenCalledTimes(2);
     expect(billingService.obterStatus).toHaveBeenCalledTimes(2);
     expect(component.error).toBeNull();
-    expect(fixture.nativeElement.textContent).toContain('Pro');
+    expect(fixture.nativeElement.textContent).toContain('Acesso comercial');
   });
 
-  it('preserva tolerância para JSON inválido de recursos do plano', () => {
-    setup({ ...resumoBase, beneficiosJson: '{invalido', limitesJson: '{tambem-invalido' });
+  it('mantém pagamentos históricos em consulta e pagina a partir do contrato comercial', () => {
+    setup({ ...historico, pagamentosLegados: { ...historico.pagamentosLegados, temProxima: true } });
+    emitUsuario();
 
-    emitUsuario(true);
+    expect(fixture.nativeElement.textContent).toContain('Aprovado');
+    expect(fixture.nativeElement.textContent).not.toContain('Abrir cobrança');
+    expect(component.podeAvancarHistorico).toBeTrue();
 
-    expect(component.beneficios).toEqual([]);
-    expect(component.limites).toEqual([]);
-    expect(fixture.nativeElement.textContent).toContain('Nenhuma informação adicional.');
+    component.carregarResumo(1);
+    expect(billingService.historicoComercial).toHaveBeenCalledWith(1);
   });
 
-  it('ordena pagamentos pendentes primeiro e depois por criação decrescente', () => {
-    setup();
+  it('preserva o fluxo de consulta da compra pendente', () => {
+    setup({ ...historico, compraPendente: 'cm-oferta:fixture' });
+    emitUsuario();
 
-    emitUsuario(true);
-
-    expect(component.pagamentos.map(p => p.referenciaExterna)).toEqual([
-      'pendente-recente',
-      'pendente-antigo',
-      'aprovado-recente',
-    ]);
-  });
-
-  it('restringe link de cobrança a pagamentos pendentes e abre com noopener', () => {
-    setup();
-    spyOn(window, 'open');
-
-    emitUsuario(true);
-
-    expect(component.podeAbrirCobranca(component.pagamentos[0])).toBeTrue();
-    expect(component.podeAbrirCobranca(component.pagamentos[2])).toBeFalse();
-
-    component.abrirLink(component.pagamentos[0].invoiceUrl);
-    expect(window.open).toHaveBeenCalledOnceWith('https://recente.example', '_blank', 'noopener,noreferrer');
+    component.irParaPlanos();
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/billing/return']);
+    sessionStorage.removeItem('billing_checkout_pending');
   });
 });

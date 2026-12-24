@@ -19,6 +19,7 @@ import { MobileSheetHeaderComponent } from 'src/app/components/mobile-sheet-head
 import { AuthService } from 'src/app/services/auth.service';
 import { CoreService } from 'src/app/services/core.service';
 import { ConfiguracaoAplicativosService } from 'src/app/services/configuracao-aplicativos.service';
+import { ClickWhatsAppService } from 'src/app/pages/clickwhatsapp/clickwhatsapp.service';
 import { FeatureFlagService } from 'src/app/services/feature-flag.service';
 import { ConfiguracaoAplicativos } from 'src/app/models/config/configuracao-aplicativos.model';
 import { TipoEmpresa } from 'src/app/models/empresa/tipo-empresa.enum';
@@ -97,6 +98,7 @@ describe('FullComponent — cabeçalho mobile global', () => {
         { provide: CoreService, useValue: { getOptions: () => ({ ...defaults }), setOptions: () => {} } },
         { provide: AuthService, useValue: auth },
         { provide: ConfiguracaoAplicativosService, useValue: { configuracao: config } },
+        { provide: ClickWhatsAppService, useValue: { visibilidade: () => of({ visivel: true }) } },
         { provide: FeatureFlagService, useValue: { features, isEnabled: (key: string) => enabled && features()[key] === true, carregar: loadFeatures } },
         { provide: NotificacaoService, useValue: notifications },
         { provide: BillingService, useValue: { obterStatus: () => of({}) } },

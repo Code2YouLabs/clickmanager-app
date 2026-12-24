@@ -4,7 +4,7 @@ import { By } from '@angular/platform-browser';
 import { NoopAnimationsModule } from '@angular/platform-browser/animations';
 import { provideRouter, Router } from '@angular/router';
 import { MatDialog } from '@angular/material/dialog';
-import { MatSelect } from '@angular/material/select';
+import { ListFilterBarComponent } from 'src/app/components/list-filter-bar/list-filter-bar.component';
 import { MatPaginator } from '@angular/material/paginator';
 import { of, Subject } from 'rxjs';
 import { ToastrService } from 'ngx-toastr';
@@ -49,13 +49,15 @@ describe('Usuários — listagem compartilhada', () => {
   });
   it('encaminha true/false/null do select compartilhado ao servidor e reinicia página', () => {
     resolve(page([usuario], 60)); component.pagina = 3;
-    const select = fixture.debugElement.query(By.directive(MatSelect)).componentInstance as MatSelect;
-    select.selectionChange.emit({ source: select, value: false }); fixture.detectChanges();
-    expect(service.listar).toHaveBeenCalledWith(0, 10, false); resolve(page([{ ...usuario, ativo: false }], 20));
+    const filtros = fixture.debugElement.query(By.directive(ListFilterBarComponent)).componentInstance as ListFilterBarComponent;
+    filtros.onFieldChange('ativo', false); fixture.detectChanges();
+    expect(service.listar.calls.mostRecent().args).toEqual([0, 10, false]);
+    resolve(page([{ ...usuario, ativo: false }], 20));
     expect(text()).toContain('Inativo');
-    select.selectionChange.emit({ source: select, value: null }); fixture.detectChanges();
-    expect(service.listar).toHaveBeenCalledWith(0, 10, null); resolve();
-    select.selectionChange.emit({ source: select, value: true }); expect(service.listar).toHaveBeenCalledWith(0, 10, true);
+    filtros.onFieldChange('ativo', null); fixture.detectChanges();
+    expect(service.listar.calls.mostRecent().args).toEqual([0, 10, null]); resolve();
+    filtros.onFieldChange('ativo', true);
+    expect(service.listar.calls.mostRecent().args).toEqual([0, 10, true]);
   });
   it('paginação mantém filtro Inativos e tamanho enviado pelo paginator', () => {
     component.onFiltros({ ativo: false }); resolve(page([{ ...usuario, ativo: false }], 90));

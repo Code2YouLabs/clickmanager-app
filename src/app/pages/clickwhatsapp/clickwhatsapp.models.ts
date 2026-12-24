@@ -18,6 +18,7 @@ export interface Direito {
   revisaoGlobal: number;
   revisaoLocal: number;
   revisaoEmpresa: number;
+  uso?: { origem: 'LEGADO' | 'ADMINISTRATIVA' | null; concedido: boolean; gestaoAdministrativa: boolean };
 }
 export interface AcoesPermitidas {
   habilitarDireito: boolean;

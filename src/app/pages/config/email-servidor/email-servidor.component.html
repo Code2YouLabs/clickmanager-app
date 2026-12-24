@@ -61,12 +61,19 @@
             placeholder="email@seudominio.com">
           </app-input-email>
 
-          <app-input-password
-            [control]="senhaControl"
-            label="Senha"
-            placeholder="Digite a senha"
-            autocomplete="current-password">
-          </app-input-password>
+          <div>
+            <app-input-password
+              [control]="senhaControl"
+              label="Senha"
+              placeholder="Digite a senha"
+              autocomplete="new-password">
+            </app-input-password>
+            @if (conexaoAlterada) {
+              <p>Ao alterar os dados de conexão do servidor SMTP, informe novamente a senha por segurança.</p>
+            } @else if (senhaConfigurada) {
+              <p>Senha configurada. Preencha somente se desejar alterá-la.</p>
+            }
+          </div>
 
           <app-input-email
             [control]="remetenteControl"

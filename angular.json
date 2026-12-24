@@ -80,7 +80,9 @@
           "builder": "@angular-devkit/build-angular:dev-server",
           "options": {
             "prebundle": false,
-            "host": "127.0.0.1",
+            "host": "localhost",
+            "ssl": true,
+            "proxyConfig": "proxy.dev.json",
             "hmr": false
           },
           "configurations": {

@@ -12,6 +12,7 @@ export class ClickWhatsAppService {
   private conexao(id: string) { return this.base + '/conexoes/' + encodeURIComponent(id); }
   private periodo(p: Periodo) { return new HttpParams().set('inicio', p.inicio).set('fim', p.fim); }
 
+  visibilidade() { return this.http.get<{ visivel: boolean }>(this.base + '/visibilidade', this.options()); }
   configuracao() { return this.http.get<Configuracao>(this.base + '/configuracao', this.options()); }
   direito(habilitado: boolean) {
     return this.http.put<{ mudou: boolean; direito: Direito }>(this.base + '/direito', { habilitado }, this.options());

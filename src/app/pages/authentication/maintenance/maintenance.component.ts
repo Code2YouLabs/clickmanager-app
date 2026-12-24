@@ -8,4 +8,6 @@ import { MaterialModule } from '../../../material.module';
   imports: [RouterModule, MaterialModule],
   templateUrl: './maintenance.component.html',
 })
-export class AppMaintenanceComponent {}
+export class AppMaintenanceComponent {
+  protected readonly identidadeIsolada = true;
+}

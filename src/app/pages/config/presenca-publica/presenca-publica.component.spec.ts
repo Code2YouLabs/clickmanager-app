@@ -134,14 +134,17 @@ describe('PresencaPublicaComponent', () => {
     setup();
     const openSpy = spyOn(window, 'open').and.returnValue({ opener: null } as Window);
     const writeText = jasmine.createSpy('writeText').and.returnValue(Promise.resolve());
-    Object.defineProperty(navigator, 'clipboard', {
-      configurable: true,
-      value: { writeText },
-    });
+    const clipboardOriginal = Object.getOwnPropertyDescriptor(navigator, 'clipboard');
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, get: () => ({ writeText }) });
 
-    buttonByText('Abrir site')?.click();
-    buttonByText('Copiar endereço')?.click();
-    tick();
+    try {
+      buttonByText('Abrir site')?.click();
+      buttonByText('Copiar endereço')?.click();
+      tick();
+    } finally {
+      if (clipboardOriginal) Object.defineProperty(navigator, 'clipboard', clipboardOriginal);
+      else Reflect.deleteProperty(navigator, 'clipboard');
+    }
 
     expect(openSpy).toHaveBeenCalledOnceWith('https://santa-luzia.clickmanager.com.br', '_blank', 'noopener,noreferrer');
     expect(writeText).toHaveBeenCalledOnceWith('https://santa-luzia.clickmanager.com.br');

@@ -1,3 +1,4 @@
+import { SegurancaContaComponent } from './seguranca-conta.component';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-foundation';
 import { PageCardComponent } from 'src/app/components/page-card/page-card.component';
@@ -43,7 +44,7 @@ import { AppNotificacoesComponent } from '../../notificacoes/notificacoes.compon
     MatButtonModule,
     MatDividerModule,
     ReactiveFormsModule,
-    AppNotificacoesComponent
+    AppNotificacoesComponent, SegurancaContaComponent
   ],
   templateUrl: './account-setting.component.html',
   styleUrl: './account-setting.component.scss',
@@ -52,11 +53,12 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
   
   isMobile = false;
   salvando = false;
-  mobileSection: 'dados' | 'endereco' | 'foto' | 'senha' | null = 'dados';
+  mobileSection: 'dados' | 'endereco' | 'foto' | null = 'dados';
+  get exibirSeguranca(): boolean { return this.authService.getJwtId() === Number(this.usuarioId); }
   readonly mobileTabs = [
     { value: 'conta', label: 'Conta' },
     { value: 'preferencias', label: 'Preferências' },
-    { value: 'notificacoes', label: 'Notificações' }
+    { value: 'notificacoes', label: 'Notificações' },
   ];
   private readonly responsiveSub = new Subscription();
   get mobileTab(): string { return this.mobileTabs[this.selectedTabIndex]?.value || 'conta'; }
@@ -64,7 +66,7 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
     const index = this.mobileTabs.findIndex(tab => tab.value === value);
     if (index >= 0) this.selectedTabIndex = index;
   }
-  expandirSecao(section: 'dados' | 'endereco' | 'foto' | 'senha', expanded: boolean): void {
+  expandirSecao(section: 'dados' | 'endereco' | 'foto', expanded: boolean): void {
     this.mobileSection = expanded ? section : this.mobileSection === section ? null : this.mobileSection;
   }
   salvarMobile(): void {
@@ -72,8 +74,7 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
     if (this.form.invalid) {
       if (this.form.get('nome')?.invalid || this.form.get('telefone')?.invalid) this.mobileSection = 'dados';
       else if (this.form.get('enderecoRequest')?.invalid) this.mobileSection = 'endereco';
-      else this.mobileSection = 'senha';
-    } else if (this.form.get('novaSenha')?.value !== this.form.get('confirmarNovaSenha')?.value) this.mobileSection = 'senha';
+    }
     this.salvar();
   }
 
@@ -145,9 +146,6 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
       nome: ['', Validators.required],
       telefone: ['', Validators.required],
       email: [{ value: '', disabled: true }],
-      senhaAtual: ['', Validators.required],
-      novaSenha: [''],
-      confirmarNovaSenha: [''],
       enderecoRequest: this.fb.group({
         cep: ['', Validators.required],
         logradouro: ['', Validators.required],
@@ -195,7 +193,6 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
       return;
     }
 
-    if (!this.validarNovaSenha()) return;
 
     const userId = this.usuarioId;
     if (!userId) {
@@ -211,28 +208,17 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
         this.salvando = false;
         this.authService.carregarUsuarioCompleto();
         this.toastr.success('Perfil atualizado com sucesso!');
-        this.form.patchValue({
-          senhaAtual: '',
-          novaSenha: '',
-          confirmarNovaSenha: ''
-        });
       },
-      error: () => { this.salvando = false; this.toastr.error('Erro ao salvar dados.'); }
+      error: () => {
+        this.salvando = false;
+        this.toastr.error('Erro ao salvar dados.');
+      },
     });
   }
 
   cancelar(): void {
-    if (this.usuarioId) {
-      this.carregarDadosUsuario(this.usuarioId);
-    }
-  
-    this.form.patchValue({
-      senhaAtual: '',
-      novaSenha: '',
-      confirmarNovaSenha: ''
-    });
-
-  this.imagemPreview = null;
+    if (this.usuarioId) this.carregarDadosUsuario(this.usuarioId);
+    this.imagemPreview = null;
   }
 
   private montarFormData(): FormData {
@@ -264,15 +250,6 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
     return formData;
   }
  
-
-  private validarNovaSenha(): boolean {
-    const { novaSenha, confirmarNovaSenha } = this.form.getRawValue();
-    if ((novaSenha || confirmarNovaSenha) && novaSenha !== confirmarNovaSenha) {
-      this.toastr.error('As novas senhas não conferem.');
-      return false;
-    }
-    return true;
-  }
 
   onFileSelected(event: Event): void {
     const file = (event.target as HTMLInputElement).files?.[0];
