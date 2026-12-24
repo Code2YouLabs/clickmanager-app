@@ -46,7 +46,7 @@ function filtrar(
   tipoEmpresa: TipoEmpresa,
   permissoesUsuario = todasPermissoes,
   versaoCatalogo: 'LEGADO_DEPOSITO' | 'CATALOGO_NOVO' = 'CATALOGO_NOVO',
-  features: string[] = ['LINKS', 'CALCULADORA_MATERIAIS', 'SMARTCALC'],
+  features: string[] = ['LINKS', 'CLICKTV', 'CALCULADORA_MATERIAIS', 'SMARTCALC'],
   proprietario = true,
 ): NavItem[] {
   const usuario: Usuario = {
@@ -132,7 +132,7 @@ describe('menu principal do ClickManager', () => {
   });
 
   it('mostra Comercial para proprietário de gráfica mesmo sem permissões no perfil', () => {
-    const menu = filtrar(TipoEmpresa.GRAFICA, [], 'CATALOGO_NOVO', ['LINKS', 'CALCULADORA_MATERIAIS', 'SMARTCALC'], true);
+    const menu = filtrar(TipoEmpresa.GRAFICA, [], 'CATALOGO_NOVO', ['LINKS', 'CLICKTV', 'CALCULADORA_MATERIAIS', 'SMARTCALC'], true);
     const comercial = itensDaSecao(menu, 'Comercial');
 
     expect(labels(menu)).toContain('Comercial');
@@ -189,6 +189,7 @@ describe('menu principal do ClickManager', () => {
     const menu = filtrar(TipoEmpresa.GRAFICA, todasPermissoes, 'CATALOGO_NOVO', []);
 
     expect(itemPorNome(menu, 'ClickLink')).toBeFalsy();
+    expect(itemPorNome(menu, 'ClickTV')).toBeFalsy();
     expect(itemPorNome(menu, 'SmartCalc')).toBeFalsy();
     const configuracoes = itemPorNome(menu, 'Configurações');
     expect(filhos(configuracoes)).not.toContain('Calculadora de Materiais');
