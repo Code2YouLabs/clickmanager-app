@@ -10,6 +10,11 @@ export interface AcessoErp {
   expiraEm: string;
 }
 
+export type ImpedimentoRecuperacao = 'IDENTIDADE_INATIVA' | 'SEM_VINCULO_EMPRESARIAL' |
+  'EMPRESA_INATIVA' | 'SEM_CREDENCIAL_LOCAL' | 'EMAIL_AUSENTE' | 'EMAIL_NAO_VERIFICADO' |
+  'EMAIL_NAO_EXCLUSIVO' | 'CANAL_EMAIL_INDISPONIVEL' |
+  'RECUPERACAO_EM_ANDAMENTO' | 'INTERVALO_RECUPERACAO';
+
 export interface DiagnosticoIdentidade {
   versao: number;
   habilitado: boolean;
@@ -18,6 +23,7 @@ export interface DiagnosticoIdentidade {
   ultimoLogin: string | null;
   sessoesVigentes: number;
   recuperacaoDisponivel: boolean;
+  impedimentosRecuperacao?: ImpedimentoRecuperacao[];
   emailVerificado?: boolean;
   canalEmailDisponivel?: boolean;
 }
