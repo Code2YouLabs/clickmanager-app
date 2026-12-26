@@ -1,3 +1,4 @@
+import { validarSenhaNova } from 'src/app/shared/politica-senha';
 import { Component, OnInit } from '@angular/core';
 import {
   FormGroup,
@@ -33,7 +34,7 @@ export class AppBoxedResetPasswordComponent implements OnInit {
   enviando = false;
 
   form = new FormGroup({
-    novaSenha: new FormControl('', [Validators.required, Validators.minLength(12)])
+    novaSenha: new FormControl('', [Validators.required, validarSenhaNova])
   });
 
   constructor(
@@ -71,9 +72,12 @@ export class AppBoxedResetPasswordComponent implements OnInit {
         this.toastr.success(this.regularizacao ? 'Regularização concluída. Entre com sua nova senha.' : 'Senha redefinida com sucesso!');
         void this.router.navigate(['/authentication/login'], { replaceUrl: true });
       },
-      error: () => this.toastr.error(this.regularizacao
-        ? 'Não foi possível concluir a regularização. Verifique o link ou procure o suporte.'
-        : 'Erro ao redefinir a senha. O link pode ter expirado.'),
+      error: erro => {
+        const fallback = this.regularizacao
+          ? 'Não foi possível concluir a regularização. Verifique o link ou procure o suporte.'
+          : 'Erro ao redefinir a senha. O link pode ter expirado.';
+        this.toastr.error(erro?.status === 400 ? erro.error?.message || fallback : fallback);
+      },
     });
   }
 }

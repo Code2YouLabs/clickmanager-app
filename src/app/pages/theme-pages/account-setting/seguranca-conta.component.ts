@@ -1,3 +1,4 @@
+import { senhaNovaValida } from 'src/app/shared/politica-senha';
 import { DatePipe } from '@angular/common';
 import { Component, DestroyRef, inject, signal } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
@@ -77,9 +78,8 @@ export class SegurancaContaComponent {
   protected confirmar(dados: DiagnosticoIdentidade) {
     const acao = this.acao();
     if (!acao || !this.confirmado() || this.enviando() || this.google()) return;
-    if (acao === 'senha' && (this.senhaNova.length < 12 || this.senhaNova !== this.confirmacaoSenha
-        || new TextEncoder().encode(this.senhaNova).length > 72)) {
-      this.falha.set('Informe uma senha de pelo menos 12 caracteres e até 72 bytes e repita a mesma senha.');
+    if (acao === 'senha' && (!senhaNovaValida(this.senhaNova) || this.senhaNova !== this.confirmacaoSenha)) {
+      this.falha.set('Informe uma senha de 15 a 128 caracteres e repita a mesma senha.');
       return;
     }
     if (acao === 'revogar') {
@@ -153,7 +153,8 @@ export class SegurancaContaComponent {
         this.google.set('');
         this.provaVinculo = undefined;
         this.confirmado.set(false);
-        this.falha.set(this.mensagem(erro.status));
+        const mensagem = erro.status === 400 ? erro.error?.message : undefined;
+        this.falha.set(mensagem || this.mensagem(erro.status));
       },
     });
   }

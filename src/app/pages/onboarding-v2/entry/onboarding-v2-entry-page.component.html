@@ -72,7 +72,7 @@
                 <div class="col-md-6">
                   <mat-label class="f-s-14 f-w-600 m-b-8 d-block">Senha</mat-label>
                   <mat-form-field appearance="outline" class="w-100">
-                    <input matInput type="password" formControlName="senha" placeholder="Mínimo 6 caracteres" />
+                    <input matInput type="password" formControlName="senha" placeholder="15 a 128 caracteres" autocomplete="new-password" />
                     <mat-error *ngIf="senhaControl.invalid && senhaControl.touched">Senha inválida</mat-error>
                   </mat-form-field>
                 </div>
@@ -80,7 +80,7 @@
                 <div class="col-md-6">
                   <mat-label class="f-s-14 f-w-600 m-b-8 d-block">Confirmar senha</mat-label>
                   <mat-form-field appearance="outline" class="w-100">
-                    <input matInput type="password" formControlName="confirmarSenha" placeholder="Repita a senha" />
+                    <input matInput type="password" formControlName="confirmarSenha" placeholder="Repita a senha" autocomplete="new-password" />
                     <mat-error *ngIf="confirmarSenhaControl.invalid && confirmarSenhaControl.touched">
                       {{ senhaDivergente ? 'As senhas precisam coincidir' : 'Campo obrigatório' }}
                     </mat-error>

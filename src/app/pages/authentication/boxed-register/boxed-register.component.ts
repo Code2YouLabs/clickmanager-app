@@ -1,3 +1,4 @@
+import { validarSenhaNova } from 'src/app/shared/politica-senha';
 import { ErpGoogleButtonComponent, ProvaGoogleErp } from '../shared/erp-google-button.component';
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
@@ -74,13 +75,13 @@ export class AppBoxedRegisterComponent implements OnInit {
     private authService: AuthService
   ) { }
 
-  protected get minimoSenha(): number { return 12; }
+  protected get minimoSenha(): number { return 15; }
 
   form = new FormGroup({
     usuario: new FormGroup({
       nome: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
       email: new FormControl<string | null>('', [Validators.required, Validators.email]),
-      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(this.minimoSenha)]),
+      senha: new FormControl<string | null>('', [Validators.required, validarSenhaNova]),
       confirmarSenha: new FormControl<string | null>('', [Validators.required]),
     }),
   });

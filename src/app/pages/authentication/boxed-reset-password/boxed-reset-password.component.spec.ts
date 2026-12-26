@@ -2,7 +2,7 @@ import { ActivatedRoute, Router } from '@angular/router';
 import { AppBoxedResetPasswordComponent } from './boxed-reset-password.component';
 import { AuthService } from '../../../services/auth.service';
 import { ToastrService } from 'ngx-toastr';
-import { of } from 'rxjs';
+import { of, throwError } from 'rxjs';
 
 describe('Recuperação de identidade — prova no fragmento', () => {
   const prova = 'prova-sintetica';
@@ -46,5 +46,25 @@ describe('Recuperação de identidade — prova no fragmento', () => {
     component.submit();
     expect(auth.concluirRegularizacao).toHaveBeenCalledOnceWith(prova, 'senha-sintetica-comprida');
     expect(auth.resetarSenha).not.toHaveBeenCalled();
+  });
+
+  it('exibe o motivo da recusa da senha e permite tentar novamente com a mesma prova', () => {
+    const component = criar(`prova=${prova}`);
+    component.ngOnInit();
+    const message = 'Senha comum ou previsível. Escolha outra senha.';
+    auth.resetarSenha.and.returnValues(
+      throwError(() => ({ status: 400, error: { message } })),
+      of(undefined),
+    );
+
+    component.form.setValue({ novaSenha: 'senha-recusada-comprida' });
+    component.submit();
+    expect(toastr.error).toHaveBeenCalledOnceWith(message);
+    expect(router.navigate).not.toHaveBeenCalled();
+
+    component.form.setValue({ novaSenha: 'senha-sintetica-comprida' });
+    component.submit();
+    expect(auth.resetarSenha.calls.mostRecent().args).toEqual([prova, 'senha-sintetica-comprida']);
+    expect(router.navigate).toHaveBeenCalledOnceWith(['/authentication/login'], { replaceUrl: true });
   });
 });

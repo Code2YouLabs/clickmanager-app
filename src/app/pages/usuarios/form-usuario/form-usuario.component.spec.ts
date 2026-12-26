@@ -17,7 +17,7 @@ describe('Usuários — formulário compartilhado', () => {
     fixture = TestBed.createComponent(FormUsuarioComponent); component = fixture.componentInstance; fixture.detectChanges();
   };
   const ready = () => { perfis.next([usuario.perfil]); perfis.complete(); if (component.isEditMode) { load.next(usuario); load.complete(); } fixture.detectChanges(); };
-  const fill = () => { component.form.patchValue({ nome: 'Ana', username: 'ana@example.com', senha: '123456', perfilId: 2 }); fixture.detectChanges(); };
+  const fill = () => { component.form.patchValue({ nome: 'Ana', username: 'ana@example.com', senha: 'SenhaFicticia123!', perfilId: 2 }); fixture.detectChanges(); };
   const cancel = () => { const button = Array.from(fixture.nativeElement.querySelectorAll('button')).find((b: any) => b.textContent.includes('Cancelar')) as HTMLButtonElement; button.click(); fixture.detectChanges(); };
   beforeEach(() => {
     params = new BehaviorSubject(convertToParamMap({})); load = new Subject(); perfis = new Subject(); save = new Subject();
@@ -47,7 +47,7 @@ describe('Usuários — formulário compartilhado', () => {
       create(edit); ready(); if (!edit) fill(); document.body.appendChild(fixture.nativeElement);
       const button: HTMLButtonElement = fixture.nativeElement.querySelector('button[type=submit]'); expect(button.form?.id).toBe('usuario-form');
       button.click(); button.click(); component.onSubmit(); fixture.detectChanges(); expect(button.disabled).toBeTrue();
-      const payload = { nome: 'Ana', username: 'ana@example.com', senha: edit ? '' : '123456', perfilId: 2, ativo: !edit };
+      const payload = { nome: 'Ana', username: 'ana@example.com', senha: edit ? '' : 'SenhaFicticia123!', perfilId: 2, ativo: !edit };
       if (edit) expect(service.atualizar).toHaveBeenCalledOnceWith(7, payload as any); else expect(service.salvar).toHaveBeenCalledOnceWith(payload as any);
       save.next(undefined); save.complete(); expect(navigate).toHaveBeenCalledOnceWith(['/page/usuarios/listar']); fixture.nativeElement.remove();
     });

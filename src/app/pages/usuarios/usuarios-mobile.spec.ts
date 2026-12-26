@@ -93,8 +93,8 @@ describe('Usuários — cadastro/edição mobile', () => {
     try { const c = fixture.componentInstance; expect(root().querySelector('.page-card__footer')).toBeNull(); expect(root().querySelectorAll('app-mobile-total-bar').length).toBe(1);
       expect(!!root().querySelector('app-input-password')).toBe(!edit); expect(!!root().querySelector('mat-slide-toggle')).toBe(edit);
       c.form.patchValue({ nome: 'Ana', username: 'inválido', senha: '123', perfilId: null }); fixture.detectChanges(); expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue();
-      c.form.patchValue({ username: 'ana@example.com', senha: edit ? '' : '123456', perfilId: 2 }); fixture.detectChanges(); root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.click(); fixture.detectChanges(); c.onSubmit();
-      const request = edit ? api.atualizar : api.salvar; expect(request).toHaveBeenCalledTimes(1); expect(request.calls.mostRecent().args[edit ? 1 : 0]).toEqual(jasmine.objectContaining({ username: 'ana@example.com', perfilId: 2, senha: edit ? '' : '123456' }));
+      c.form.patchValue({ username: 'ana@example.com', senha: edit ? '' : 'SenhaFicticia123!', perfilId: 2 }); fixture.detectChanges(); root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.click(); fixture.detectChanges(); c.onSubmit();
+      const request = edit ? api.atualizar : api.salvar; expect(request).toHaveBeenCalledTimes(1); expect(request.calls.mostRecent().args[edit ? 1 : 0]).toEqual(jasmine.objectContaining({ username: 'ana@example.com', perfilId: 2, senha: edit ? '' : 'SenhaFicticia123!' }));
       expect(root().querySelector<HTMLButtonElement>('.mobile-total-bar__cta')!.disabled).toBeTrue(); response.next(usuario); response.complete(); await settle(); expect(navigate).toHaveBeenCalledWith(['/page/usuarios/listar']);
     } finally { root().remove(); }
   });
