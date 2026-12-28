@@ -117,6 +117,7 @@ export class AppBoxedLoginComponent {
   private mensagemIdentidade(status: number | undefined, padrao: string): string {
     if (status === 412) return 'Use um navegador com suporte à coordenação de sessões em HTTPS.';
     if (status === 429) return 'Muitas tentativas. Aguarde para tentar novamente.';
+    if (status === 428) return 'Troca de senha obrigatória. Solicite a recuperação pelo e-mail verificado.';
     if (status === 403) return 'A origem ou a proteção da solicitação foi recusada.';
     if (status === 0 || status === 503 || status === undefined) return 'Serviço de autenticação indisponível. Tente novamente.';
     return padrao;

@@ -1,3 +1,5 @@
+import { DOCUMENT } from '@angular/common';
+import { canalSuporteInstitucional } from '../shared/suporte-institucional';
 import { Component, DestroyRef, ElementRef, Injector, OnInit, ViewChild, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -36,6 +38,7 @@ export class AppBoxedResetPasswordComponent implements OnInit {
   enviando = false;
   etapa: 'senha' | 'incompleto' | 'indisponivel' | 'concluido' = 'senha';
   erro = '';
+  readonly suporte = canalSuporteInstitucional(inject(DOCUMENT));
   mostrarSenha = false;
   mostrarConfirmacao = false;
 

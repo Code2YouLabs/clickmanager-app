@@ -1,3 +1,5 @@
+import { DOCUMENT } from '@angular/common';
+import { canalSuporteInstitucional } from '../shared/suporte-institucional';
 import { Component, DestroyRef, ElementRef, Injector, ViewChild, afterNextRender, inject } from '@angular/core';
 import { takeUntilDestroyed } from '@angular/core/rxjs-interop';
 import { FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -30,6 +32,7 @@ export class AppBoxedForgotPasswordComponent {
   enviando = false;
   solicitacaoRegistrada = false;
   erro = '';
+  readonly suporte = canalSuporteInstitucional(inject(DOCUMENT));
 
   submit(): void {
     if (this.enviando || this.solicitacaoRegistrada) return;
