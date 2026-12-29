@@ -16,7 +16,7 @@
         </div>
       </header>
 
-      <app-erp-google-button [desafio]="prepararGoogle" [ocupado]="busy" (obtida)="cadastrarGoogle($event)" />
+      <app-erp-google-button [desafio]="prepararGoogle" [desafioPublico]="true" [ocupado]="busy" (obtida)="cadastrarGoogle($event)" />
       <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
 
       <form #authForm class="auth-form" [formGroup]="form" (ngSubmit)="submit()" (keydown.enter)="handleEnter($event)" [attr.aria-busy]="busy">

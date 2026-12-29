@@ -249,7 +249,7 @@
     @if (selectedTabIndex === 2) {
       <app-notificacoes [embedded]="true" [mobileLayout]="true" [selectedNotificacaoId]="notificacaoSelecionadaId" />
     }
-    @if (selectedTabIndex === 0 && exibirSeguranca) { <app-seguranca-conta /> }
+    @if (selectedTabIndex === 3 && exibirSeguranca) { <app-seguranca-conta /> }
     @if (selectedTabIndex === 0) {
       <app-mobile-total-bar appearance="actions" [expandable]="false" [reserveSpace]="true" [avoidKeyboard]="true"
         actionType="submit" actionForm="perfil-mobile-form" bottomAnchorSelector=".mobile-bottom-nav"

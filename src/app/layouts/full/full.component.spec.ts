@@ -16,6 +16,7 @@ import { BehaviorSubject, Subject, of } from 'rxjs';
 import { defaults } from 'src/app/config';
 import { MaterialModule } from 'src/app/material.module';
 import { MobileSheetHeaderComponent } from 'src/app/components/mobile-sheet-header/mobile-sheet-header.component';
+import { AuthApiService } from 'src/app/services/auth-api.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { CoreService } from 'src/app/services/core.service';
 import { ConfiguracaoAplicativosService } from 'src/app/services/configuracao-aplicativos.service';
@@ -97,6 +98,7 @@ describe('FullComponent — cabeçalho mobile global', () => {
         { provide: BreakpointObserver, useValue: { observe: () => breakpoints.asObservable() } },
         { provide: CoreService, useValue: { getOptions: () => ({ ...defaults }), setOptions: () => {} } },
         { provide: AuthService, useValue: auth },
+        { provide: AuthApiService, useValue: { diagnosticoErp: () => of({ emailVerificado: true }) } },
         { provide: ConfiguracaoAplicativosService, useValue: { configuracao: config } },
         { provide: ClickWhatsAppService, useValue: { visibilidade: () => of({ visivel: true }) } },
         { provide: FeatureFlagService, useValue: { features, isEnabled: (key: string) => enabled && features()[key] === true, carregar: loadFeatures } },

@@ -4,5 +4,10 @@
 <mat-sidenav-container [ngClass]="{
     cardBorder: options.cardBorder,
   }" [dir]="options.dir!">
+  @if (emOnboarding()) {
+    <div class="aviso-primeiro-acesso">
+      <app-aviso-verificacao-email [primeiroAcesso]="true" />
+    </div>
+  }
   <router-outlet></router-outlet>
 </mat-sidenav-container>
