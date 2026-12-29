@@ -1,3 +1,4 @@
+import { validarSenhaNova } from 'src/app/shared/politica-senha';
 import { ErpGoogleButtonComponent, ProvaGoogleErp } from '../shared/erp-google-button.component';
 import { Component, ElementRef, OnInit, ViewChild } from '@angular/core';
 import { CoreService } from 'src/app/services/core.service';
@@ -21,6 +22,9 @@ import { OnboardingV2StateService } from 'src/app/pages/onboarding-v2/services/o
 import { catchError, map, of, switchMap, throwError, timeout } from 'rxjs';
 import { ErrorStateMatcher } from '@angular/material/core';
 import { focusInvalidAuthInput } from '../shared/auth-form-focus';
+
+const MENSAGEM_OFERTA_ALTERADA = 'A oferta mudou. Confira as condições atuais antes de continuar.';
+const MENSAGEM_CONFLITO_CADASTRO = 'Não foi possível criar uma conta com esses dados. Se você já tem uma conta, entre pelo método cadastrado ou procure o suporte para recuperar o acesso.';
 
 @Component({
   selector: 'app-boxed-register',
@@ -74,13 +78,13 @@ export class AppBoxedRegisterComponent implements OnInit {
     private authService: AuthService
   ) { }
 
-  protected get minimoSenha(): number { return 12; }
+  protected get minimoSenha(): number { return 15; }
 
   form = new FormGroup({
     usuario: new FormGroup({
       nome: new FormControl<string | null>('', [Validators.required, Validators.minLength(6)]),
       email: new FormControl<string | null>('', [Validators.required, Validators.email]),
-      senha: new FormControl<string | null>('', [Validators.required, Validators.minLength(this.minimoSenha)]),
+      senha: new FormControl<string | null>('', [Validators.required, validarSenhaNova]),
       confirmarSenha: new FormControl<string | null>('', [Validators.required]),
     }),
   });
@@ -199,10 +203,7 @@ export class AppBoxedRegisterComponent implements OnInit {
       },
       error: err => {
         this.submitting = false;
-        if (err?.status === 409 && this.revisaoOferta !== undefined) {
-          this.recarregarOferta();
-          return;
-        }
+        if (this.tratarConflitoCadastro(err)) return;
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
         this.authError = 'Erro ao concluir cadastro: ' + msg;
         this.toastr.error(this.authError);
@@ -213,6 +214,17 @@ export class AppBoxedRegisterComponent implements OnInit {
   recarregarOferta(): void {
     this.authError = 'Confira as condições atuais antes de continuar o cadastro.';
     this.carregarOferta(true);
+  }
+
+  private tratarConflitoCadastro(erro: { status?: number; error?: { message?: string } } | null): boolean {
+    if (erro?.status !== 409) return false;
+    if (erro.error?.message === MENSAGEM_OFERTA_ALTERADA) {
+      this.recarregarOferta();
+    } else {
+      this.authError = MENSAGEM_CONFLITO_CADASTRO;
+      this.toastr.error(this.authError);
+    }
+    return true;
   }
 
   private carregarOferta(exigirVinculo: boolean): void {
@@ -264,12 +276,11 @@ export class AppBoxedRegisterComponent implements OnInit {
         this.submitting = false;
         this.googleLoading = false;
         this.googleErp?.renovar();
-        if (err?.status === 409 && this.revisaoOferta !== undefined) {
-          this.recarregarOferta();
-          return;
-        }
+        if (this.tratarConflitoCadastro(err)) return;
         const msg = err?.error?.message || err?.message || 'Erro desconhecido';
-        this.authError = 'Erro ao entrar com Google: ' + msg;
+        this.authError = err?.status === 401
+          ? 'Não foi possível confirmar o cadastro com Google. Selecione a conta novamente para tentar.'
+          : 'Erro ao entrar com Google: ' + msg;
         this.toastr.error(this.authError);
       }
     });

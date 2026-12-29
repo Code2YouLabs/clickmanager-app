@@ -1,3 +1,4 @@
+import { validarSenhaNova } from 'src/app/shared/politica-senha';
 import { CommonModule } from '@angular/common';
 import { Component, OnInit } from '@angular/core';
 import { FormBuilder, FormControl, FormGroup, ReactiveFormsModule, Validators } from '@angular/forms';
@@ -60,7 +61,7 @@ export class OnboardingV2EntryPageComponent implements OnInit {
     responsavelNome: ['', [Validators.required, Validators.minLength(2)]],
     email: ['', [Validators.required, Validators.email]],
     telefone: [''],
-    senha: ['', [Validators.required, Validators.minLength(12)]],
+    senha: ['', [Validators.required, validarSenhaNova]],
     confirmarSenha: ['', [Validators.required]],
   });
 
@@ -191,8 +192,9 @@ export class OnboardingV2EntryPageComponent implements OnInit {
           this.toastr.success('Conta criada. Vamos preparar sua base inicial.');
           this.router.navigateByUrl(resolveOnboardingV2RouteFromProgress(progress));
         },
-        error: () => {
-          this.toastr.error(this.onboardingV2State.error() || 'Não foi possível iniciar o onboarding agora.');
+        error: erro => {
+          const mensagem = erro?.status === 400 ? erro.error?.message : undefined;
+          this.toastr.error(mensagem || this.onboardingV2State.error() || 'Não foi possível iniciar o onboarding agora.');
         },
       });
   }

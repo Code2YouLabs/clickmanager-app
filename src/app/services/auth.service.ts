@@ -325,6 +325,13 @@ export class AuthService {
     return this.concluirComNovaSenha('/auth/v2/concluir-regularizacao', prova, senha);
   }
 
+  concluirAlteracaoEmailAssistida(prova: string): Observable<void> {
+    return this.sessaoErp.exclusivo(() => this.authApi.comandoErp<void>('/auth/v2/concluir-alteracao-email-assistida', { valor: prova }).pipe(tap(() => {
+      this.sessaoErp.mudarIdentidade();
+      this.encerrarLocalmente();
+    })));
+  }
+
   private concluirComNovaSenha(rota: '/auth/v2/resetar-senha' | '/auth/v2/concluir-regularizacao',
       prova: string, senha: string): Observable<void> {
     return this.sessaoErp.exclusivo(() => this.authApi.comandoErp<void>(rota, { prova, senha }).pipe(tap(() => {

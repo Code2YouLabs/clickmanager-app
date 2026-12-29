@@ -28,6 +28,10 @@ export const AuthenticationRoutes: Routes = [
         component: AppBoxedResetPasswordComponent,
         data: { regularizacaoAssistida: true },
       },
+      {
+        path: 'regularizar-email',
+        loadComponent: () => import('./regularizar-email.component').then(p => p.RegularizarEmailComponent),
+      },
       ...(['confirmar-email', 'confirmar-troca-email'] as const).map(path => ({
         path,
         loadComponent: () => import('./confirmar-email-erp.component').then(pagina => pagina.ConfirmarEmailErpComponent),

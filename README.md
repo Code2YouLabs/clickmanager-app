@@ -25,10 +25,24 @@ npm install
 npm start
 ```
 
-Acesse `http://localhost:4200`. O ambiente de desenvolvimento usa:
+Acesse `https://localhost:4200`. O servidor Angular encaminha `/api/**` e
+`/auth/**` ao Backend local em `http://127.0.0.1:8080` pelo `proxy.dev.json`.
+O site público multiempresa usa `http://localhost:4500`.
 
-- API: `http://localhost:8080`;
-- site público multiempresa: `http://localhost:4500`.
+### Login local com Google
+
+Em **Google Auth Platform → Clientes**, abra o cliente OAuth do tipo **Aplicativo
+da Web** cujo ID corresponde à configuração de desenvolvimento em
+`src/environments/environment.ts`. Cadastre `https://localhost:4200` em
+**Origens JavaScript autorizadas**. Use somente esquema, host e porta.
+
+Configure o mesmo ID público em `GOOGLE_IDENTITY_CLIENT_ID` no Backend local e
+use `CLICKMANAGER_IDENTIDADE_ERP_ORIGEM=https://localhost:4200`. Se o
+Backend receber uma alteração de configuração, reinicie-o antes de testar.
+
+O erro `400: origin_mismatch` indica que o Google recusou a origem para
+esse cliente. Esse fluxo do App recebe a credencial por callback JavaScript.
+[Configuração oficial do Google Identity Services](https://developers.google.com/identity/gsi/web/guides/get-google-api-clientid).
 
 ## Testar e gerar o build
 

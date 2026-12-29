@@ -55,11 +55,13 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
   salvando = false;
   mobileSection: 'dados' | 'endereco' | 'foto' | null = 'dados';
   get exibirSeguranca(): boolean { return this.authService.getJwtId() === Number(this.usuarioId); }
-  readonly mobileTabs = [
+  private readonly abasPerfil = [
     { value: 'conta', label: 'Conta' },
     { value: 'preferencias', label: 'Preferências' },
     { value: 'notificacoes', label: 'Notificações' },
   ];
+  private readonly abasPropriaConta = [...this.abasPerfil, { value: 'seguranca', label: 'Segurança' }];
+  get mobileTabs() { return this.exibirSeguranca ? this.abasPropriaConta : this.abasPerfil; }
   private readonly responsiveSub = new Subscription();
   get mobileTab(): string { return this.mobileTabs[this.selectedTabIndex]?.value || 'conta'; }
   selecionarAbaMobile(value: string): void {
@@ -106,6 +108,8 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
 
   ngOnInit(): void {
     this.form = this.criarFormulario();
+    const userId = this.route.snapshot.paramMap.get('id');
+    if (userId) this.usuarioId = userId;
     
     this.imagemOriginal = this.IMAGEM_PADRAO;
     this.usuarioSub = this.authService.usuario$.subscribe(u => {
@@ -115,24 +119,14 @@ export class AppAccountSettingComponent implements OnInit, OnDestroy {
 
     this.queryParamsSub = this.route.queryParamMap.subscribe((params) => {
       const tab = String(params.get('tab') || '').toLowerCase();
-      if (tab === 'notificacoes') {
-        this.selectedTabIndex = 2;
-      } else if (tab === 'preferencias') {
-        this.selectedTabIndex = 1;
-      } else {
-        this.selectedTabIndex = 0;
-      }
+      this.selectedTabIndex = Math.max(0, this.mobileTabs.findIndex(aba => aba.value === tab));
 
       const notificacaoIdRaw = params.get('notificacaoId');
       const notificacaoId = notificacaoIdRaw ? Number(notificacaoIdRaw) : NaN;
       this.notificacaoSelecionadaId = Number.isFinite(notificacaoId) && notificacaoId > 0 ? notificacaoId : null;
     });
 
-    const userId = this.route.snapshot.paramMap.get('id');
-    if (userId) {
-      this.usuarioId = userId;
-      this.carregarDadosUsuario(userId);
-    }
+    if (userId) this.carregarDadosUsuario(userId);
   }
 
   ngOnDestroy(): void {

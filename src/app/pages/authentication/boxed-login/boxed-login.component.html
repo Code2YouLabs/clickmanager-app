@@ -9,7 +9,7 @@
         </div>
       </header>
 
-      <app-erp-google-button [desafio]="prepararGoogle" [ocupado]="busy" (obtida)="entrarGoogle($event)" />
+      <app-erp-google-button [desafio]="prepararGoogle" [desafioPublico]="true" [ocupado]="busy" (obtida)="entrarGoogle($event)" />
       <div class="auth-divider" aria-hidden="true"><span>ou</span></div>
 
       <form #authForm class="auth-form" [formGroup]="form" (ngSubmit)="submit()" [attr.aria-busy]="busy">

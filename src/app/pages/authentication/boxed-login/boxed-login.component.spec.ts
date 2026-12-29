@@ -88,6 +88,14 @@ describe('AppBoxedLoginComponent — autenticação acessível', () => {
     expect(component.submitting).toBeTrue();
   });
 
+  it('orienta recuperação verificada quando a troca de senha foi exigida', () => {
+    auth.login.and.returnValue(throwError(() => ({ status: 428 })));
+    valid(); component.submit(); render();
+    expect(element('[role="alert"]').textContent).toContain('Troca de senha obrigatória');
+    expect(element<HTMLAnchorElement>('.auth-options a').href).toContain('/authentication/recuperar-senha');
+    expect(router.navigateByUrl).not.toHaveBeenCalled();
+  });
+
   it('preserva tratamento de402 sem adicionar erro de senha', () => {
     auth.login.and.returnValue(throwError(() => ({ status: 402 }))); valid(); component.submit(); render();
     expect(toastr.error).not.toHaveBeenCalled();

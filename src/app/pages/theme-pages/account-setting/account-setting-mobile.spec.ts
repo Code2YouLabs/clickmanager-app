@@ -11,6 +11,7 @@ import { TablerIconsModule } from 'angular-tabler-icons';
 import * as TablerIcons from 'angular-tabler-icons/icons';
 import { ToastrService } from 'ngx-toastr';
 import { BehaviorSubject, of, Subject, throwError } from 'rxjs';
+import { AuthApiService } from 'src/app/services/auth-api.service';
 import { AuthService } from 'src/app/services/auth.service';
 import { TipoEmpresa } from 'src/app/models/empresa/tipo-empresa.enum';
 import { ImagemUtil } from 'src/app/utils/imagem-util';
@@ -48,6 +49,9 @@ describe('Meu perfil — fundação mobile', () => {
     auth = { usuario$: user, getJwtId: () => 8, temAlgumaPermissao: jasmine.createSpy().and.returnValue(true), temPermissao: () => true, getTipoEmpresa: () => TipoEmpresa.GRAFICA, carregarUsuarioCompleto: jasmine.createSpy(), getOnboardingRouteForUsuario: jasmine.createSpy().and.returnValue('/onboarding') };
     toastr = jasmine.createSpyObj('ToastrService', ['success', 'warning', 'error']);
     TestBed.configureTestingModule({ imports: [AppAccountSettingComponent, NoopAnimationsModule, TablerIconsModule.pick(TablerIcons)], providers: [provideRouter([]), { provide: ActivatedRoute, useValue: { queryParamMap: params, snapshot: { paramMap: convertToParamMap({ id: '7' }) } } }, { provide: BreakpointObserver, useValue: { observe: () => viewport } }, { provide: AuthService, useValue: auth }, { provide: AccountSettingService, useValue: account }, { provide: NotificacaoService, useValue: notifications }, { provide: UsuarioService, useValue: { listar: () => of({ content: [usuario] }) } }, { provide: ToastrService, useValue: toastr }] });
+    TestBed.overrideProvider(AuthApiService, {
+      useValue: { diagnosticoErp: () => of({ habilitado: true, metodos: ['SENHA'], emailVerificado: false, canalEmailDisponivel: true }) },
+    });
     navigate = spyOn(TestBed.inject(Router), 'navigate').and.resolveTo(true); navigateByUrl = spyOn(TestBed.inject(Router), 'navigateByUrl').and.resolveTo(true);
   });
   afterEach(async () => { TestBed.inject(MatDialog).closeAll(); if (fixture) { await fixture.whenStable(); fixture.destroy(); } TestBed.inject(OverlayContainer).ngOnDestroy(); });
@@ -57,6 +61,17 @@ describe('Meu perfil — fundação mobile', () => {
     const nome = root().querySelector('[formControlName="nome"]'); component().form.get('nome')!.setValue('Nome editado'); component().expandirSecao('foto', true); await settle();
     expect(root().querySelector('[formControlName="nome"]')).toBe(nome); expect(root().querySelectorAll('.section-card__toggle[aria-expanded="true"]').length).toBe(1);
     component().selecionarAbaMobile('preferencias'); await settle(); expect(root().querySelector('app-mobile-total-bar')).toBeNull(); component().selecionarAbaMobile('conta'); await settle(); expect(component().form.get('nome')!.value).toBe('Nome editado'); expect(component().form.get('email')!.disabled).toBeTrue();
+  });
+  it('abre Segurança pelo link do aviso no celular e no desktop', async () => {
+    auth.getJwtId = () => 7;
+    await create('seguranca');
+    expect(component().selectedTabIndex).toBe(3);
+    expect(root().querySelector('app-seguranca-conta')).not.toBeNull();
+
+    viewport.next({ matches: false, breakpoints: {} });
+    await settle();
+    expect(component().selectedTabIndex).toBe(3);
+    expect(root().querySelector('.mat-mdc-tab-body-active app-seguranca-conta')).not.toBeNull();
   });
   it('revela a seção inválida e envia somente dados de perfil com submit nativo', async () => {
     await create();

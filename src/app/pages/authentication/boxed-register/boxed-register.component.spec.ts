@@ -158,6 +158,27 @@ describe('AppBoxedRegisterComponent — cadastro acessível', () => {
     expect(component.busy).toBeFalse();
   });
 
+  it('não recarrega a oferta quando os dados do cadastro Google entram em conflito', () => {
+    auth.cadastrarErp.and.returnValue(throwError(() => ({
+      status: 409, error: { message: 'Operação de segurança indisponível para esta identidade.' },
+    })));
+    (component as any).cadastrarGoogle({ credential: 'google-token-de-teste', nonce: 'nonce-controlado' });
+    render();
+    expect(service.ofertaExperimentacao).toHaveBeenCalledTimes(1);
+    expect(element('[role="alert"]').textContent).toContain('entre pelo método cadastrado');
+    expect(element('[role="alert"]').textContent).not.toContain('Confira as condições atuais');
+  });
+
+  it('recarrega a oferta quando a API informa que sua revisão mudou', () => {
+    auth.cadastrarErp.and.returnValue(throwError(() => ({
+      status: 409, error: { message: 'A oferta mudou. Confira as condições atuais antes de continuar.' },
+    })));
+    (component as any).cadastrarGoogle({ credential: 'google-token-de-teste', nonce: 'nonce-controlado' });
+    render();
+    expect(service.ofertaExperimentacao).toHaveBeenCalledTimes(2);
+    expect(element('[role="alert"]').textContent).toContain('Confira as condições atuais');
+  });
+
   it('bloqueia cadastro por senha durante Google e anuncia erro Google do backend', () => {
     valid(); component.googleLoading = true; component.submit(); expect(auth.cadastrarErp).not.toHaveBeenCalled();
     component.googleLoading = false; auth.cadastrarErp.and.returnValue(throwError(() => ({ error: { message: 'Cadastro indisponível' } })));

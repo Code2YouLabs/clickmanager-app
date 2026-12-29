@@ -30,6 +30,7 @@ import { AuthService } from 'src/app/services/auth.service';
 import { NavItem } from './vertical/sidebar/nav-item/nav-item';
 import { Usuario } from 'src/app/models/usuario/usuario.model';
 import { BillingBannerComponent } from '../../components/billing-banner/billing-banner.component';
+import { AvisoVerificacaoEmailComponent } from '../../components/aviso-verificacao-email/aviso-verificacao-email.component';
 import { BillingService } from 'src/app/pages/billing/services/billing.service';
 import { BillingStateService } from 'src/app/pages/billing/services/billing-state.service';
 import { OnboardingFlowService } from 'src/app/components/onboarding/onboarding-flow.service';
@@ -72,6 +73,7 @@ const BELOWMONITOR = 'screen and (max-width: 1023px)';
     AppBreadcrumbComponent,
     CustomizerComponent,
     BillingBannerComponent,
+    AvisoVerificacaoEmailComponent,
     MobileSheetHeaderComponent
   ],
   templateUrl: './full.component.html',

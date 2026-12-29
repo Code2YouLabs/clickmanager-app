@@ -1,3 +1,4 @@
+import { validarSenhaNova } from 'src/app/shared/politica-senha';
 import { BreakpointObserver } from '@angular/cdk/layout';
 import { MOBILE_FOUNDATION_QUERY } from 'src/app/shared/responsive/mobile-foundation';
 import { MobileTotalBarComponent } from 'src/app/components/mobile-total-bar/mobile-total-bar.component';
@@ -58,7 +59,7 @@ export class FormUsuarioComponent implements OnInit, OnDestroy {
     this.form = this.fb.group({
       nome: ['', [Validators.required, Validators.maxLength(100)]],
       username: ['', [Validators.required, Validators.maxLength(50), Validators.email]],
-      senha: ['', [Validators.required, Validators.minLength(6)]],
+      senha: ['', [Validators.required, validarSenhaNova]],
       perfilId: [null, Validators.required], ativo: [true],
     });
     this.route.paramMap.pipe(takeUntil(this.destroy$)).subscribe(params => {
@@ -66,7 +67,7 @@ export class FormUsuarioComponent implements OnInit, OnDestroy {
       this.isEditMode = !!id;
       this.usuarioId = id ? Number(id) : undefined;
       this.form.reset({ nome: '', username: '', senha: '', perfilId: null, ativo: true });
-      this.senhaControl.setValidators(this.isEditMode ? [] : [Validators.required, Validators.minLength(6)]);
+      this.senhaControl.setValidators(this.isEditMode ? [] : [Validators.required, validarSenhaNova]);
       this.senhaControl.updateValueAndValidity();
       this.formState.begin(this.isEditMode ? 'edit' : 'create');
       this.carregarDados();
@@ -114,7 +115,10 @@ export class FormUsuarioComponent implements OnInit, OnDestroy {
         this.toastrService.success(this.isEditMode ? 'Usuário atualizado com sucesso!' : 'Usuário cadastrado com sucesso!');
         this.router.navigate(['/page/usuarios/listar']);
       },
-      error: () => this.toastrService.error(this.isEditMode ? 'Erro ao atualizar usuário.' : 'Erro ao cadastrar usuário.'),
+      error: erro => {
+        const mensagem = erro?.status === 400 && typeof erro.error === 'string' ? erro.error : undefined;
+        this.toastrService.error(mensagem || (this.isEditMode ? 'Erro ao atualizar usuário.' : 'Erro ao cadastrar usuário.'));
+      },
     });
   }
 
